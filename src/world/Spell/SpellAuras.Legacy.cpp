@@ -361,20 +361,16 @@ void Aura::SpellAuraModAttackSpeed(AuraEffectModifier* aurEff, bool apply)
     if (apply)
     {
         m_target->modAttackSpeedModifier(MELEE, aurEff->getEffectDamage());
-        //\ todo: confirm this for other versions!
-#if VERSION_STRING == Classic
+        //\ todo: confirm ranged
         m_target->modAttackSpeedModifier(OFFHAND, aurEff->getEffectDamage());
         m_target->modAttackSpeedModifier(RANGED, aurEff->getEffectDamage());
-#endif
     }
     else
     {
         m_target->modAttackSpeedModifier(MELEE, -aurEff->getEffectDamage());
-        //\ todo: confirm this for other versions!
-#if VERSION_STRING == Classic
+        //\ todo: confirm ranged
         m_target->modAttackSpeedModifier(OFFHAND, -aurEff->getEffectDamage());
         m_target->modAttackSpeedModifier(RANGED, -aurEff->getEffectDamage());
-#endif
     }
 
     if (m_target->isPlayer())
@@ -740,11 +736,9 @@ void Aura::SpellAuraModStealth(AuraEffectModifier* aurEff, bool apply)
         }
 
         m_target->addStandStateFlags(UNIT_STAND_FLAGS_CREEP);
-#if VERSION_STRING < Mop
         if (m_target->isPlayer())
             if (const auto player = dynamic_cast<Player*>(m_target))
                 player->addAuraVision(AURA_VISION_STEALTH);
-#endif
 
         m_target->removeAllAurasByAuraInterruptFlag(AURA_INTERRUPT_ON_STEALTH | AURA_INTERRUPT_ON_INVINCIBLE);
         m_target->modStealthLevel(StealthFlag(aurEff->getEffectMiscValue()), aurEff->getEffectDamage());
@@ -872,9 +866,7 @@ void Aura::SpellAuraModStealth(AuraEffectModifier* aurEff, bool apply)
 
                 if (p_target != nullptr)
                 {
-#if VERSION_STRING < Mop
                     p_target->removeAuraVision(AURA_VISION_STEALTH);
-#endif
                     p_target->sendSpellCooldownEventPacket(m_spellInfo->getId());
 
                     if (p_target->m_outStealthDamageBonusPeriod && p_target->m_outStealthDamageBonusPct)
@@ -973,11 +965,9 @@ void Aura::SpellAuraModInvisibility(AuraEffectModifier* aurEff, bool apply)
         m_target->modInvisibilityLevel(InvisibilityFlag(aurEff->getEffectMiscValue()), aurEff->getEffectDamage());
         if (m_target->isPlayer())
         {
-#if VERSION_STRING < Mop
             if (getSpellId() == 32612)
                 if (const auto player = dynamic_cast<Player*>(m_target))
                     player->addAuraVision(AURA_VISION_INVISIBILITY);   //Mage Invis self visual
-#endif
         }
 
         m_target->removeAllAurasByAuraInterruptFlag(AURA_INTERRUPT_ON_INVINCIBLE);
@@ -987,11 +977,9 @@ void Aura::SpellAuraModInvisibility(AuraEffectModifier* aurEff, bool apply)
         m_target->modInvisibilityLevel(InvisibilityFlag(aurEff->getEffectMiscValue()), -aurEff->getEffectDamage());
         if (m_target->isPlayer())
         {
-#if VERSION_STRING < Mop
             if (getSpellId() == 32612)
                 if (const auto player = dynamic_cast<Player*>(m_target))
                     player->removeAuraVision(AURA_VISION_INVISIBILITY);
-#endif
         }
     }
 
@@ -1186,9 +1174,11 @@ void Aura::SpellAuraReflectSpells(AuraEffectModifier* aurEff, bool apply)
     }
 }
 
-void Aura::SpellAuraModStat([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe_unused]] bool apply)
+void Aura::SpellAuraModStat(AuraEffectModifier* aurEff, bool apply)
 {
-#if VERSION_STRING > TBC // support classic
+    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        return;
+
     int32_t stat = aurEff->getEffectMiscValue();
     int32_t val;
 
@@ -1255,7 +1245,6 @@ void Aura::SpellAuraModStat([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe
             }
         }
     }
-#endif
 }
 
 void Aura::SpellAuraModSkill(AuraEffectModifier* aurEff, bool apply)
@@ -1716,11 +1705,9 @@ void Aura::SpellAuraProcTriggerSpell(AuraEffectModifier* aurEff, bool apply)
         //groupRelation[1] = getSpellInfo()->getEffectSpellClassMask(aurEff->getEffectIndex(), 1);
         //groupRelation[2] = getSpellInfo()->getEffectSpellClassMask(aurEff->getEffectIndex(), 2);
 
-        [[maybe_unused]] auto* const spellProc = m_target->addProcTriggerSpell(spellId, getSpellInfo()->getId(), m_casterGuid, getSpellInfo()->getProcChance(), SpellProcFlags(getSpellInfo()->getProcFlags()), EXTRA_PROC_NULL, nullptr, nullptr, this);
-#if VERSION_STRING >= TBC
+        auto* const spellProc = m_target->addProcTriggerSpell(spellId, getSpellInfo()->getId(), m_casterGuid, getSpellInfo()->getProcChance(), SpellProcFlags(getSpellInfo()->getProcFlags()), EXTRA_PROC_NULL, nullptr, nullptr, this);
         if (spellProc != nullptr && aurEff->getAuraEffectType() == SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE)
             spellProc->setOverrideEffectDamage(EFF_INDEX_0, aurEff->getEffectDamage());
-#endif
 
         sLogger.debugAuraEffect("{} is registering {} chance {} flags {} charges {}", getSpellInfo()->getId(), spellId, getSpellInfo()->getProcChance(), getSpellInfo()->getProcFlags(), getCharges());
     }
@@ -1804,9 +1791,11 @@ void Aura::SpellAuraTrackResources(AuraEffectModifier* aurEff, bool apply)
     }
 }
 
-void Aura::SpellAuraModParryPerc([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe_unused]] bool apply)
+void Aura::SpellAuraModParryPerc(AuraEffectModifier* aurEff, bool apply)
 {
-#if VERSION_STRING > TBC // support classic
+    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        return;
+
     //if (m_target->getObjectTypeId() == TYPEID_PLAYER)
     {
         int32_t amt;
@@ -1828,12 +1817,13 @@ void Aura::SpellAuraModParryPerc([[maybe_unused]] AuraEffectModifier* aurEff, [[
             p_target->updateChances();
         }
     }
-#endif
 }
 
-void Aura::SpellAuraModDodgePerc([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe_unused]] bool apply)
+void Aura::SpellAuraModDodgePerc(AuraEffectModifier* aurEff, bool apply)
 {
-#if VERSION_STRING > TBC // support classic
+    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        return;
+
     // if (m_target->getObjectTypeId() == TYPEID_PLAYER)
     {
         int32_t amt = aurEff->getEffectDamage();
@@ -1854,7 +1844,6 @@ void Aura::SpellAuraModDodgePerc([[maybe_unused]] AuraEffectModifier* aurEff, [[
             p_target->updateChances();
         }
     }
-#endif
 }
 
 void Aura::SpellAuraModBlockPerc(AuraEffectModifier* aurEff, bool apply)
@@ -1881,9 +1870,11 @@ void Aura::SpellAuraModBlockPerc(AuraEffectModifier* aurEff, bool apply)
     }
 }
 
-void Aura::SpellAuraModCritPerc([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe_unused]] bool apply)
+void Aura::SpellAuraModCritPerc(AuraEffectModifier* aurEff, bool apply)
 {
-#if VERSION_STRING >= TBC // support classic
+    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        return;
+
     if (p_target != nullptr)
     {
         if (apply)
@@ -1910,7 +1901,6 @@ void Aura::SpellAuraModCritPerc([[maybe_unused]] AuraEffectModifier* aurEff, [[m
         }
         p_target->updateChances();
     }
-#endif
 }
 
 void Aura::SpellAuraModHitChance(AuraEffectModifier* aurEff, bool apply)
@@ -2105,9 +2095,7 @@ void Aura::SpellAuraFeignDeath(AuraEffectModifier* /*aurEff*/, bool apply)
             p_target->eventAttackStop();
             p_target->setDeathState(ALIVE);
 
-#if VERSION_STRING != Classic
             p_target->addUnitFlags2(UNIT_FLAG2_FEIGN_DEATH);
-#endif
             p_target->addUnitFlags(UNIT_FLAG_FEIGN_DEATH);
             p_target->addDynamicFlags(U_DYN_FLAG_DEAD);
 
@@ -2152,9 +2140,7 @@ void Aura::SpellAuraFeignDeath(AuraEffectModifier* /*aurEff*/, bool apply)
         }
         else
         {
-#if VERSION_STRING != Classic
             p_target->removeUnitFlags2(UNIT_FLAG2_FEIGN_DEATH);
-#endif
             p_target->removeUnitFlags(UNIT_FLAG_FEIGN_DEATH);
             p_target->removeDynamicFlags(U_DYN_FLAG_DEAD);
             p_target->sendStopMirrorTimerPacket(MIRROR_TYPE_FIRE);
@@ -2179,7 +2165,6 @@ void Aura::SpellAuraModDisarm(AuraEffectModifier* aurEff, bool apply)
             field = UnitFlag;
             flag = UNIT_FLAG_DISARMED;
             break;
-#if VERSION_STRING > TBC
         // TODO: confirm if this actually exists in tbc -Appled
         case SPELL_AURA_MOD_DISARM_OFFHAND:
             field = UnitFlag2;
@@ -2189,7 +2174,6 @@ void Aura::SpellAuraModDisarm(AuraEffectModifier* aurEff, bool apply)
             field = UnitFlag2;
             flag = UNIT_FLAG2_DISARM_RANGED;
             break;
-#endif
         default:
             return;
     }
@@ -2205,10 +2189,8 @@ void Aura::SpellAuraModDisarm(AuraEffectModifier* aurEff, bool apply)
 
         if (field == UnitFlag)
             m_target->addUnitFlags(flag);
-#if VERSION_STRING > Classic
         else
             m_target->addUnitFlags2(flag);
-#endif
     }
     else
     {
@@ -2216,10 +2198,8 @@ void Aura::SpellAuraModDisarm(AuraEffectModifier* aurEff, bool apply)
 
         if (field == UnitFlag)
             m_target->removeUnitFlags(flag);
-#if VERSION_STRING > Classic
         else
             m_target->removeUnitFlags2(flag);
-#endif
     }
 }
 
@@ -2407,11 +2387,9 @@ void Aura::SpellAuraMounted(AuraEffectModifier* aurEff, bool apply)
         // Festive Holiday Mount
         if (p_target->hasAurasWithId(62061))
         {
-#if VERSION_STRING >= TBC
             if (getSpellInfo()->hasEffectApplyAuraName(SPELL_AURA_ENABLE_FLIGHT2))
                 creatureEntry = 24906;
             else
-#endif
                 creatureEntry = 15665;
         }
 
@@ -2433,7 +2411,6 @@ void Aura::SpellAuraMounted(AuraEffectModifier* aurEff, bool apply)
 
         p_target->mount(displayId, vehicleId, creatureEntry);
 
-#if VERSION_STRING > WotLK
         uint32_t amount = 0;
         if (WDB::Structures::MountCapabilityEntry const* mountCapability = m_target->getMountCapability(uint32_t(getSpellInfo()->getEffectMiscValueB(0))))
             amount = mountCapability->id;
@@ -2441,7 +2418,6 @@ void Aura::SpellAuraMounted(AuraEffectModifier* aurEff, bool apply)
         // cast speed aura
         if (WDB::Structures::MountCapabilityEntry const* mountCapability = sMountCapabilityStore.lookupEntry(amount))
             p_target->castSpell(p_target, mountCapability->speedModSpell, true);
-#endif
     }
     else
     {
@@ -2451,7 +2427,6 @@ void Aura::SpellAuraMounted(AuraEffectModifier* aurEff, bool apply)
 
         p_target->dismount();
 
-#if VERSION_STRING > WotLK
         uint32_t amount = 0;
         if (WDB::Structures::MountCapabilityEntry const* mountCapability = m_target->getMountCapability(uint32_t(getSpellInfo()->getEffectMiscValueB(0))))
             amount = mountCapability->id;
@@ -2459,7 +2434,6 @@ void Aura::SpellAuraMounted(AuraEffectModifier* aurEff, bool apply)
         // remove speed aura
         if (WDB::Structures::MountCapabilityEntry const* mountCapability = sMountCapabilityStore.lookupEntry(amount))
             p_target->removeAllAurasById(mountCapability->speedModSpell);
-#endif
     }
 }
 
@@ -2528,9 +2502,11 @@ void Aura::SpellAuraModDamagePercDone(AuraEffectModifier* aurEff, bool apply)
     m_target->calculateDamage();
 }
 
-void Aura::SpellAuraModPercStat([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe_unused]] bool apply)
+void Aura::SpellAuraModPercStat(AuraEffectModifier* aurEff, bool apply)
 {
-#if VERSION_STRING >= TBC // support classic
+    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        return;
+
     int32_t val;
     if (apply)
     {
@@ -2593,7 +2569,6 @@ void Aura::SpellAuraModPercStat([[maybe_unused]] AuraEffectModifier* aurEff, [[m
             }
         }
     }
-#endif
 }
 
 void Aura::SpellAuraSplitDamage(AuraEffectModifier* aurEff, bool apply)
@@ -2604,9 +2579,7 @@ void Aura::SpellAuraSplitDamage(AuraEffectModifier* aurEff, bool apply)
 
     // We don't want to split our damage with the owner
     if (
-#if VERSION_STRING >= TBC
         (m_spellInfo->getEffect(aurEff->getEffectIndex()) == SPELL_EFFECT_APPLY_OWNER_AREA_AURA) &&
-#endif
         (caster != nullptr) &&
         (m_target != nullptr) &&
         caster->isPet() &&
@@ -2990,9 +2963,8 @@ void Aura::SpellAuraFeatherFall(AuraEffectModifier* /*aurEff*/, bool apply)
     }
 }
 
-void Aura::SpellAuraHover([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe_unused]] bool apply)
+void Aura::SpellAuraHover(AuraEffectModifier* aurEff, bool apply)
 {
-#if VERSION_STRING > TBC
     mPositive = true;
 
     if (apply)
@@ -3005,7 +2977,6 @@ void Aura::SpellAuraHover([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe_u
         m_target->setMoveHover(false);
         m_target->setHoverHeight(0.0f);
     }
-#endif
 }
 
 void Aura::SendDummyModifierLog(std::map< SpellInfo*, uint32_t >* m, SpellInfo* spellInfo, uint32_t i, bool apply, bool pct)
@@ -3026,9 +2997,7 @@ void Aura::SendDummyModifierLog(std::map< SpellInfo*, uint32_t >* m, SpellInfo* 
             m->erase(itr);
     }
 
-#if VERSION_STRING >= Cata
-    std::vector<std::pair<uint8_t, float>> modValues;
-#endif
+    std::vector<std::pair<uint8_t, float>> modValuesCata;
     uint32_t intbit = 0, groupnum = 0;
     for (uint8_t bit = 0; bit < SPELL_GROUPS; ++bit, ++intbit)
     {
@@ -3042,20 +3011,18 @@ void Aura::SendDummyModifierLog(std::map< SpellInfo*, uint32_t >* m, SpellInfo* 
             if (p_target == nullptr)
                 continue;
 
-#if VERSION_STRING < Cata
-            p_target->sendSpellModifierPacket(bit, type, v, pct);
-#else
-            modValues.push_back(std::make_pair(bit, static_cast<float>(v)));
-#endif
+            if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+                p_target->sendSpellModifierPacketPreCata(bit, type, v, pct);
+            else
+                modValuesCata.emplace_back(bit, static_cast<float>(v));
         }
     }
 
-#if VERSION_STRING >= Cata
-    if (p_target != nullptr)
-        p_target->sendSpellModifierPacket(type, modValues, pct);
-
-    modValues.clear();
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+    {
+        if (p_target != nullptr)
+            p_target->sendSpellModifierPacketPostCata(type, std::move(modValuesCata), pct);
+    }
 }
 
 void Aura::SpellAuraAddClassTargetTrigger(AuraEffectModifier* aurEff, bool apply)
@@ -3437,9 +3404,11 @@ void Aura::SpellAuraModManaRegInterrupt(AuraEffectModifier* aurEff, bool apply)
     }
 }
 
-void Aura::SpellAuraModTotalStatPerc([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe_unused]] bool apply)
+void Aura::SpellAuraModTotalStatPerc(AuraEffectModifier* aurEff, bool apply)
 {
-#if VERSION_STRING >= TBC // support classic
+    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        return;
+
     int32_t val;
     if (apply)
     {
@@ -3521,7 +3490,6 @@ void Aura::SpellAuraModTotalStatPerc([[maybe_unused]] AuraEffectModifier* aurEff
             }
         }
     }
-#endif
 }
 
 void Aura::SpellAuraModHaste(AuraEffectModifier* aurEff, bool apply)
@@ -4002,9 +3970,11 @@ void Aura::SpellAuraModSpellDamageByAP(AuraEffectModifier* aurEff, bool apply)
     }
 }
 
-void Aura::SpellAuraIncreaseHealingByAttribute([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe_unused]] bool apply)
+void Aura::SpellAuraIncreaseHealingByAttribute(AuraEffectModifier* aurEff, bool apply)
 {
-#if VERSION_STRING > Classic
+    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        return;
+
     int32_t val = aurEff->getEffectDamage();
 
     if (apply)
@@ -4043,12 +4013,13 @@ void Aura::SpellAuraIncreaseHealingByAttribute([[maybe_unused]] AuraEffectModifi
                 p_target->m_healDoneMod[i] -= aurEff->getEffectExtraField();
         }
     }
-#endif
 }
 
-void Aura::SpellAuraModHealingByAP([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe_unused]] bool apply)
+void Aura::SpellAuraModHealingByAP(AuraEffectModifier* aurEff, bool apply)
 {
-#if VERSION_STRING > Classic
+    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        return;
+
     int32_t val;
 
     if (apply)
@@ -4084,12 +4055,13 @@ void Aura::SpellAuraModHealingByAP([[maybe_unused]] AuraEffectModifier* aurEff, 
         p_target->modModHealingDone(val);
         p_target->updateChanceFields();
     }
-#endif
 }
 
-void Aura::SpellAuraModHealingDone([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe_unused]] bool apply)
+void Aura::SpellAuraModHealingDone(AuraEffectModifier* aurEff, bool apply)
 {
-#if VERSION_STRING > Classic
+    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        return;
+
     int32_t val;
     if (apply)
     {
@@ -4118,7 +4090,6 @@ void Aura::SpellAuraModHealingDone([[maybe_unused]] AuraEffectModifier* aurEff, 
         p_target->updateChanceFields();
         p_target->modModHealingDone(val);
     }
-#endif
 }
 
 void Aura::SpellAuraModHealingDonePct(AuraEffectModifier* aurEff, bool apply)
@@ -4220,12 +4191,10 @@ void Aura::SpellAuraModPenetration(AuraEffectModifier* aurEff, bool apply) // ar
 
         if (p_target != nullptr)
         {
-#if VERSION_STRING != Classic
             if (aurEff->getEffectMiscValue() & 124)
                 p_target->modModTargetResistance(aurEff->getEffectDamage());
             if (aurEff->getEffectMiscValue() & 1)
                 p_target->modModTargetPhysicalResistance(aurEff->getEffectDamage());
-#endif
         }
     }
     else
@@ -4237,12 +4206,10 @@ void Aura::SpellAuraModPenetration(AuraEffectModifier* aurEff, bool apply) // ar
         }
         if (p_target != nullptr)
         {
-#if VERSION_STRING != Classic
             if (aurEff->getEffectMiscValue() & 124)
                 p_target->modModTargetResistance(-aurEff->getEffectDamage());
             if (aurEff->getEffectMiscValue() & 1)
                 p_target->modModTargetPhysicalResistance(-aurEff->getEffectDamage());
-#endif
         }
     }
 }
@@ -4610,9 +4577,11 @@ void Aura::SpellAuraRegenManaStatPCT(AuraEffectModifier* aurEff, bool apply)
     static_cast<Player*>(m_target)->updateStats();
 }
 
-void Aura::SpellAuraSpellHealingStatPCT([[maybe_unused]] AuraEffectModifier* aurEff, [[maybe_unused]] bool apply)
+void Aura::SpellAuraSpellHealingStatPCT(AuraEffectModifier* aurEff, bool apply)
 {
-#if VERSION_STRING >= TBC // support classic
+    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        return;
+
     if (!m_target->isPlayer())
         return;
 
@@ -4637,7 +4606,6 @@ void Aura::SpellAuraSpellHealingStatPCT([[maybe_unused]] AuraEffectModifier* aur
         static_cast<Player*>(m_target)->modifyBonuses(ITEM_MOD_CRITICAL_STRIKE_RATING, aurEff->getEffectExtraField(), false);
         static_cast<Player*>(m_target)->updateChances();
     }
-#endif
 }
 
 void Aura::SpellAuraAllowFlight(AuraEffectModifier* /*aurEff*/, bool apply)
@@ -4792,24 +4760,20 @@ void Aura::SpellAuraExpertise(AuraEffectModifier* /*aurEff*/, bool /*apply*/)
     p_target->calcExpertise();
 }
 
-void Aura::SpellAuraForceMoveForward(AuraEffectModifier* /*aurEff*/, [[maybe_unused]] bool apply)
+void Aura::SpellAuraForceMoveForward(AuraEffectModifier* /*aurEff*/, bool apply)
 {
-#if VERSION_STRING != Classic
     if (apply)
         m_target->addUnitFlags2(UNIT_FLAG2_FORCE_MOVE);
     else
         m_target->removeUnitFlags2(UNIT_FLAG2_FORCE_MOVE);
-#endif
 }
 
-void Aura::SpellAuraComprehendLang(AuraEffectModifier* /*aurEff*/, [[maybe_unused]] bool apply)
+void Aura::SpellAuraComprehendLang(AuraEffectModifier* /*aurEff*/, bool apply)
 {
-#if VERSION_STRING != Classic
     if (apply)
         m_target->addUnitFlags2(UNIT_FLAG2_COMPREHEND_LANG);
     else
         m_target->removeUnitFlags2(UNIT_FLAG2_COMPREHEND_LANG);
-#endif
 }
 
 void Aura::SpellAuraModPossessPet(AuraEffectModifier* /*aurEff*/, bool apply)
@@ -4938,12 +4902,11 @@ void Aura::SpellAuraAddHealth(AuraEffectModifier* aurEff, bool apply)
     }
 }
 
-void Aura::SpellAuraRemoveReagentCost(AuraEffectModifier* /*aurEff*/, [[maybe_unused]] bool apply)
+void Aura::SpellAuraRemoveReagentCost(AuraEffectModifier* /*aurEff*/, bool apply)
 {
     if (p_target == nullptr)
         return;
 
-#if VERSION_STRING >= TBC
     if (apply)
     {
         p_target->addUnitFlags(UNIT_FLAG_NO_REAGANT_COST);
@@ -4952,7 +4915,6 @@ void Aura::SpellAuraRemoveReagentCost(AuraEffectModifier* /*aurEff*/, [[maybe_un
     {
         p_target->removeUnitFlags(UNIT_FLAG_NO_REAGANT_COST);
     }
-#endif
 }
 void Aura::SpellAuraBlockMultipleDamage(AuraEffectModifier* aurEff, bool apply)
 {
@@ -4974,13 +4936,12 @@ void Aura::SpellAuraModMechanicDmgTakenPct(AuraEffectModifier* aurEff, bool appl
         m_target->m_modDamageTakenByMechPct[aurEff->getEffectMiscValue()] -= (float)aurEff->getEffectDamage() / 100;
 }
 
-void Aura::SpellAuraAllowOnlyAbility(AuraEffectModifier* /*aurEff*/, [[maybe_unused]] bool apply)
+void Aura::SpellAuraAllowOnlyAbility(AuraEffectModifier* /*aurEff*/, bool apply)
 {
     // cannot perform any abilities, currently only works on players
     if (!p_target)
         return;
 
-#if VERSION_STRING >= WotLK
     // Generic
     if (apply)
     {
@@ -4990,7 +4951,6 @@ void Aura::SpellAuraAllowOnlyAbility(AuraEffectModifier* /*aurEff*/, [[maybe_unu
     {
         p_target->removePlayerFlags(PLAYER_FLAG_PREVENT_SPELL_CAST);
     }
-#endif
 }
 
 void Aura::SpellAuraIncreaseAPbyStatPct(AuraEffectModifier* aurEff, bool apply)
@@ -5055,7 +5015,6 @@ void Aura::SpellAuraConsumeNoAmmo(AuraEffectModifier* /*aurEff*/, bool apply)
     {
         bool other = false;
 
-#if VERSION_STRING >= WotLK
         switch (m_spellInfo->getId())
         {
             //SPELL_HASH_REQUIRES_NO_AMMO
@@ -5068,20 +5027,15 @@ void Aura::SpellAuraConsumeNoAmmo(AuraEffectModifier* /*aurEff*/, bool apply)
 
             default:
             {
-#endif
                 // we have Thori'dal too
                 if (m_spellInfo->getId() != 46699 && p_target->getAuraWithId(46699))
                     other = true;
-#if VERSION_STRING >= WotLK
             }
         }
-#endif
 
-#if VERSION_STRING >= WotLK
         // We have more than 1 aura with no ammo consumption effect
         if (p_target->getAuraCountForEffect(SPELL_AURA_CONSUMES_NO_AMMO) >= 2)
             other = true;
-#endif
 
         p_target->m_requiresNoAmmo = other;
     }
@@ -5172,7 +5126,6 @@ void Aura::SpellAuraDeflectSpells(AuraEffectModifier* /*aurEff*/, bool /*apply*/
 
 void Aura::SpellAuraPhase(AuraEffectModifier* aurEff, bool apply)
 {
-#if VERSION_STRING >= TBC
     if (m_target->getAuraCountForId(SPELL_AURA_PHASE) > 1)
     {
         if (m_target->isPlayer())
@@ -5183,17 +5136,15 @@ void Aura::SpellAuraPhase(AuraEffectModifier* aurEff, bool apply)
         removeAura();
         return;
     }
-#endif
 
     if (apply)
     {
-#if VERSION_STRING >= Mop
         // Mop stores the phase id in MiscValueB
-        const auto phaseId = static_cast<uint32_t>(m_spellInfo->getEffectMiscValueB(aurEff->getEffectIndex()));
+        const auto phaseId = WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop) ?
+            static_cast<uint32_t>(m_spellInfo->getEffectMiscValueB(aurEff->getEffectIndex())) :
+            static_cast<uint32_t>(m_spellInfo->getEffectMiscValue(aurEff->getEffectIndex()));
+
         sLogger.debug("SpellAuraPhase: spell {} MiscValue {} MiscValueB {} target {}", m_spellInfo->getId(), m_spellInfo->getEffectMiscValue(aurEff->getEffectIndex()), phaseId, m_target->getGuid());
-#else
-        const auto phaseId = static_cast<uint32_t>(m_spellInfo->getEffectMiscValue(aurEff->getEffectIndex()));
-#endif
 
         if (m_target->isPlayer())
             static_cast<Player*>(m_target)->setPhase(PHASE_SET, phaseId);
@@ -5258,9 +5209,7 @@ void Aura::SpellAuraMirrorImage(AuraEffectModifier* aurEff, bool apply)
         Summon* s = static_cast< Summon* >(m_target);
 
         s->setDisplayId(s->getUnitOwner()->getDisplayId());
-#if VERSION_STRING != Classic
         s->addUnitFlags2(UNIT_FLAG2_MIRROR_IMAGE);
-#endif
     }
 
     SpellAuraMirrorImage2(aurEff, apply);

@@ -85,8 +85,6 @@ public:
     SpellCastResult canCast(const bool tolerate, uint32_t* parameter1, uint32_t* parameter2)
     {
         auto result = Spell::canCast(tolerate, parameter1, parameter2);
-
-#if VERSION_STRING >= WotLK
         if (result == SPELL_CAST_SUCCESS)
         {
             if (u_caster)
@@ -103,7 +101,6 @@ public:
                 }
             }
         }
-#endif
         return result;
     }
 
@@ -378,39 +375,46 @@ void SpellMgr::setupSpellClassScripts()
     //////////////////////////////////////////////////////////////////////////////////////////
     // Mage
     addSpellById(2120, FirestarterTalent::Create);      // Rank 1
-#if VERSION_STRING < Cata
-    addSpellById(2121, FirestarterTalent::Create);      // Rank 2
-    addSpellById(8422, FirestarterTalent::Create);      // Rank 3
-    addSpellById(8423, FirestarterTalent::Create);      // Rank 4
-    addSpellById(10215, FirestarterTalent::Create);     // Rank 5
-    addSpellById(10216, FirestarterTalent::Create);     // Rank 6
-#if VERSION_STRING >= TBC
-    addSpellById(27086, FirestarterTalent::Create);     // Rank 7
-#if VERSION_STRING == WotLK
-    addSpellById(42925, FirestarterTalent::Create);     // Rank 8
-    addSpellById(42926, FirestarterTalent::Create);     // Rank 9
-#endif
-#endif
-#endif
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+    {
+        addSpellById(2121, FirestarterTalent::Create);      // Rank 2
+        addSpellById(8422, FirestarterTalent::Create);      // Rank 3
+        addSpellById(8423, FirestarterTalent::Create);      // Rank 4
+        addSpellById(10215, FirestarterTalent::Create);     // Rank 5
+        addSpellById(10216, FirestarterTalent::Create);     // Rank 6
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_TBC))
+            addSpellById(27086, FirestarterTalent::Create);     // Rank 7
+
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        {
+            addSpellById(42925, FirestarterTalent::Create);     // Rank 8
+            addSpellById(42926, FirestarterTalent::Create);     // Rank 9
+        }
+    }
+
     addSpellById(5143, MissileBarrage::Create);         // Rank 1
-#if VERSION_STRING < Cata
-    addSpellById(5144, MissileBarrage::Create);         // Rank 2
-    addSpellById(5145, MissileBarrage::Create);         // Rank 3
-    addSpellById(8416, MissileBarrage::Create);         // Rank 4
-    addSpellById(8417, MissileBarrage::Create);         // Rank 5
-    addSpellById(10211, MissileBarrage::Create);        // Rank 6
-    addSpellById(10212, MissileBarrage::Create);        // Rank 7
-    addSpellById(25345, MissileBarrage::Create);        // Rank 8
-    addSpellById(27075, MissileBarrage::Create);        // Rank 9
-#if VERSION_STRING >= TBC
-    addSpellById(38699, MissileBarrage::Create);        // Rank 10
-    addSpellById(38704, MissileBarrage::Create);        // Rank 11
-#if VERSION_STRING == WotLK
-    addSpellById(42843, MissileBarrage::Create);        // Rank 12
-    addSpellById(42846, MissileBarrage::Create);        // Rank 13
-#endif
-#endif
-#endif
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+    {
+        addSpellById(5144, MissileBarrage::Create);         // Rank 2
+        addSpellById(5145, MissileBarrage::Create);         // Rank 3
+        addSpellById(8416, MissileBarrage::Create);         // Rank 4
+        addSpellById(8417, MissileBarrage::Create);         // Rank 5
+        addSpellById(10211, MissileBarrage::Create);        // Rank 6
+        addSpellById(10212, MissileBarrage::Create);        // Rank 7
+        addSpellById(25345, MissileBarrage::Create);        // Rank 8
+        addSpellById(27075, MissileBarrage::Create);        // Rank 9
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_TBC))
+        {
+            addSpellById(38699, MissileBarrage::Create);        // Rank 10
+            addSpellById(38704, MissileBarrage::Create);        // Rank 11
+        }
+
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        {
+            addSpellById(42843, MissileBarrage::Create);        // Rank 12
+            addSpellById(42846, MissileBarrage::Create);        // Rank 13
+        }
+    }
 
     //////////////////////////////////////////////////////////////////////////////////////////
     // Warrior
@@ -420,23 +424,26 @@ void SpellMgr::setupSpellClassScripts()
 
     //////////////////////////////////////////////////////////////////////////////////////////
     // Shaman
-#if VERSION_STRING < Shadowlands
-    addSpellById(1535, FireNova::Create);   // Rank 1
-#endif
-#if VERSION_STRING < Cata
-    addSpellById(8498, FireNova::Create);   // Rank 2
-    addSpellById(8499, FireNova::Create);   // Rank 3
-    addSpellById(11314, FireNova::Create);  // Rank 4
-    addSpellById(11315, FireNova::Create);  // Rank 5
-#if VERSION_STRING >= TBC
-    addSpellById(25546, FireNova::Create);  // Rank 6
-    addSpellById(25547, FireNova::Create);  // Rank 7
-#if VERSION_STRING == WotLK
-    addSpellById(61649, FireNova::Create);  // Rank 8
-    addSpellById(61657, FireNova::Create);  // Rank 9
-#endif
-#endif
-#endif
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Shadowlands))
+        addSpellById(1535, FireNova::Create);   // Rank 1
+
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+    {
+        addSpellById(8498, FireNova::Create);   // Rank 2
+        addSpellById(8499, FireNova::Create);   // Rank 3
+        addSpellById(11314, FireNova::Create);  // Rank 4
+        addSpellById(11315, FireNova::Create);  // Rank 5
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_TBC))
+        {
+            addSpellById(25546, FireNova::Create);  // Rank 6
+            addSpellById(25547, FireNova::Create);  // Rank 7
+        }
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        {
+            addSpellById(61649, FireNova::Create);  // Rank 8
+            addSpellById(61657, FireNova::Create);  // Rank 9
+        }
+    }
 
     //////////////////////////////////////////////////////////////////////////////////////////
     // Priest
@@ -449,52 +456,57 @@ void SpellMgr::setupSpellClassScripts()
     //////////////////////////////////////////////////////////////////////////////////////////
     // DeathKnight
     addSpellById(55078, &BloodPlagueSpell::Create);
-#if VERSION_STRING < Legion
-    addSpellById(45477, &IcyTouchSpell::Create);
-#endif
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Legion))
+        addSpellById(45477, &IcyTouchSpell::Create);
+
     addSpellById(55095, &FrostFeverSpell::Create);
 
-#if VERSION_STRING < Legion
-    addSpellById(48721, &BloodBoilSpell::Create);           // Rank 1
-#endif
-#if VERSION_STRING == WotLK
-    addSpellById(49939, &BloodBoilSpell::Create);           // Rank 2
-    addSpellById(49940, &BloodBoilSpell::Create);           // Rank 3
-    addSpellById(49941, &BloodBoilSpell::Create);           // Rank 4
-#endif
-    addSpellById(45902, &BloodStrikeSpell::Create);         // Rank 1
-#if VERSION_STRING == WotLK
-    addSpellById(49926, &BloodStrikeSpell::Create);         // Rank 2
-    addSpellById(49927, &BloodStrikeSpell::Create);         // Rank 3
-    addSpellById(49928, &BloodStrikeSpell::Create);         // Rank 4
-    addSpellById(49929, &BloodStrikeSpell::Create);         // Rank 5
-    addSpellById(49930, &BloodStrikeSpell::Create);         // Rank 6
-#endif
-    addSpellById(47541, &DeathCoilSpell::Create);           // Rank 1
-#if VERSION_STRING == WotLK
-    addSpellById(49892, &DeathCoilSpell::Create);           // Rank 2
-    addSpellById(49893, &DeathCoilSpell::Create);           // Rank 3
-    addSpellById(49894, &DeathCoilSpell::Create);           // Rank 4
-    addSpellById(49895, &DeathCoilSpell::Create);           // Rank 5
-#endif
-#if VERSION_STRING < Legion
-    addSpellById(56815, &RuneStrileSpell::Create);
-#endif
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Legion))
+        addSpellById(48721, &BloodBoilSpell::Create);           // Rank 1
 
-#if VERSION_STRING < Legion
-    addSpellById(50452, &BloodwormSpell::Create);
-#endif
+    if (WoW::isServerExpansion(WoW::Expansion::_WotLK))
+    {
+        addSpellById(49939, &BloodBoilSpell::Create);           // Rank 2
+        addSpellById(49940, &BloodBoilSpell::Create);           // Rank 3
+        addSpellById(49941, &BloodBoilSpell::Create);           // Rank 4
+    }
+
+    addSpellById(45902, &BloodStrikeSpell::Create);         // Rank 1
+    if (WoW::isServerExpansion(WoW::Expansion::_WotLK))
+    {
+        addSpellById(49926, &BloodStrikeSpell::Create);         // Rank 2
+        addSpellById(49927, &BloodStrikeSpell::Create);         // Rank 3
+        addSpellById(49928, &BloodStrikeSpell::Create);         // Rank 4
+        addSpellById(49929, &BloodStrikeSpell::Create);         // Rank 5
+        addSpellById(49930, &BloodStrikeSpell::Create);         // Rank 6
+    }
+
+    addSpellById(47541, &DeathCoilSpell::Create);           // Rank 1
+    if (WoW::isServerExpansion(WoW::Expansion::_WotLK))
+    {
+        addSpellById(49892, &DeathCoilSpell::Create);           // Rank 2
+        addSpellById(49893, &DeathCoilSpell::Create);           // Rank 3
+        addSpellById(49894, &DeathCoilSpell::Create);           // Rank 4
+        addSpellById(49895, &DeathCoilSpell::Create);           // Rank 5
+    }
+
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Legion))
+    {
+        addSpellById(56815, &RuneStrileSpell::Create);
+        addSpellById(50452, &BloodwormSpell::Create);
+    }
 
     addSpellById(55233, &VampiricBloodSpell::Create);
 
-#if VERSION_STRING < Legion
-    addSpellById(55050, &HeartStrikeSpell::Create);         // Rank 1
-#endif
-#if VERSION_STRING == WotLK
-    addSpellById(55258, &HeartStrikeSpell::Create);         // Rank 2
-    addSpellById(55259, &HeartStrikeSpell::Create);         // Rank 3
-    addSpellById(55260, &HeartStrikeSpell::Create);         // Rank 4
-    addSpellById(55261, &HeartStrikeSpell::Create);         // Rank 5
-    addSpellById(55262, &HeartStrikeSpell::Create);         // Rank 6
- #endif
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Legion))
+        addSpellById(55050, &HeartStrikeSpell::Create);         // Rank 1
+
+    if (WoW::isServerExpansion(WoW::Expansion::_WotLK))
+    {
+        addSpellById(55258, &HeartStrikeSpell::Create);         // Rank 2
+        addSpellById(55259, &HeartStrikeSpell::Create);         // Rank 3
+        addSpellById(55260, &HeartStrikeSpell::Create);         // Rank 4
+        addSpellById(55261, &HeartStrikeSpell::Create);         // Rank 5
+        addSpellById(55262, &HeartStrikeSpell::Create);         // Rank 6
+    }
 }

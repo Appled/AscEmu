@@ -319,12 +319,13 @@ void Aura::removeAura(AuraRemoveMode mode/* = AURA_REMOVE_BY_SERVER*/)
     // Otherwise shapeshift spells can still appear active on stance bar -Appled
     if (m_visualSlot < AuraSlots::getNegativeVisualSlotEnd())
     {
-#if VERSION_STRING < WotLK
-        getOwner()->setAura(this, false);
-        getOwner()->setAuraFlags(this, false);
-        getOwner()->setAuraLevel(this);
-        getOwner()->setAuraApplication(this);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        {
+            getOwner()->setAura(this, false);
+            getOwner()->setAuraFlags(this, false);
+            getOwner()->setAuraLevel(this);
+            getOwner()->setAuraApplication(this);
+        }
 
         getOwner()->m_auraVisualList[m_visualSlot] = 0;
         getOwner()->sendAuraUpdate(this, true);
@@ -350,38 +351,40 @@ void Aura::removeAura(AuraRemoveMode mode/* = AURA_REMOVE_BY_SERVER*/)
 
 bool Aura::canPeriodicEffectCrit() const
 {
-#if VERSION_STRING < WotLK
     // Periodic effects never crit in Classic or TBC
-    return false;
-#elif VERSION_STRING == WotLK
-    const auto* const caster = getUnitCaster();
-    if (caster == nullptr)
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
         return false;
 
-    const auto spellInfo = getSpellInfo();
-
-    if (caster->isPlayer())
+    if (WoW::isServerExpansion(WoW::Expansion::_WotLK))
     {
-        // Patch 3.3.3 - The damage-over-time component of Rupture can now produce critical strikes
-        if (spellInfo->getSpellFamilyName() == SPELLFAMILY_ROGUE && spellInfo->getSpellFamilyFlags(0) == 0x100000)
-            return true;
+        const auto* const caster = getUnitCaster();
+        if (caster == nullptr)
+            return false;
+
+        const auto spellInfo = getSpellInfo();
+
+        if (caster->isPlayer())
+        {
+            // Patch 3.3.3 - The damage-over-time component of Rupture can now produce critical strikes
+            if (spellInfo->getSpellFamilyName() == SPELLFAMILY_ROGUE && spellInfo->getSpellFamilyFlags(0) == 0x100000)
+                return true;
+        }
+
+        for (const auto& aurEff : caster->getAuraEffectList(SPELL_AURA_ALLOW_DOT_TO_CRIT))
+        {
+            if (aurEff->getAura()->getSpellInfo()->isAuraEffectAffectingSpell(SPELL_AURA_ALLOW_DOT_TO_CRIT, spellInfo))
+                return true;
+        }
+
+        return false;
     }
 
-    for (const auto& aurEff : caster->getAuraEffectList(SPELL_AURA_ALLOW_DOT_TO_CRIT))
-    {
-        if (aurEff->getAura()->getSpellInfo()->isAuraEffectAffectingSpell(SPELL_AURA_ALLOW_DOT_TO_CRIT, spellInfo))
-            return true;
-    }
-
-    return false;
-#else
     ///\ todo: confirm can ALL periodic effects crit after cata
     const auto* const caster = getUnitCaster();
     if (caster != nullptr && caster->isPlayer())
         return true;
 
     return false;
-#endif
 }
 
 void Aura::applyModifiers(bool apply, AuraEffect applyOnlyFor/* = SPELL_AURA_NONE*/)
@@ -414,15 +417,11 @@ void Aura::updateModifiers()
             case SPELL_AURA_MOD_DECREASE_SPEED:
                 UpdateAuraModDecreaseSpeed(&m_auraEffects[i]);
                 break;
-#if VERSION_STRING >= TBC
-#if VERSION_STRING >= WotLK
             case SPELL_AURA_MOD_ATTACK_POWER_BY_STAT_PCT:
-#endif
             case SPELL_AURA_MOD_RANGED_ATTACK_POWER_BY_STAT_PCT:
                 m_auraEffects[i].applyEffect(false);
                 m_auraEffects[i].applyEffect(true);
                 break;
-#endif
             default:
                 break;
         }
@@ -494,7 +493,7 @@ uint16_t Aura::getPeriodicTickCountForEffect(uint8_t effIndex) const
     return std::max(static_cast<uint16_t>(1), static_cast<uint16_t>(getMaxDuration() / m_auraEffects[effIndex].getEffectAmplitude()));
 }
 
-void Aura::refreshOrModifyStack([[maybe_unused]]bool saveMods/* = false*/, int16_t modifyStackAmount/* = 0*/)
+void Aura::refreshOrModifyStack(bool saveMods/* = false*/, int16_t modifyStackAmount/* = 0*/)
 {
     int32_t maxStacks = getSpellInfo()->getMaxstack() == 0 ? 1 : static_cast<int32_t>(getSpellInfo()->getMaxstack());
 
@@ -521,17 +520,13 @@ void Aura::refreshOrModifyStack([[maybe_unused]]bool saveMods/* = false*/, int16
             newStackCount = maxStacks;
 
         // Recalculate aura modifiers on reapply or when stack count increases
-#if VERSION_STRING < Cata
         // Before cata, aura's crit chance, attack power bonus and damage bonuses (NYI) were saved on aura refresh in special situations
-        if (!saveMods)
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata) || !saveMods)
         {
             _calculateAttackPowerBonus();
             calculateCritChance();
         }
-#else
-        _calculateAttackPowerBonus();
-        calculateCritChance();
-#endif
+
         _calculateSpellPowerBonus();
         _calculateSpellHaste();
 
@@ -574,9 +569,8 @@ void Aura::refreshOrModifyStack([[maybe_unused]]bool saveMods/* = false*/, int16
     // Call script hook
     sScriptMgr.callScriptedAuraOnRefreshOrGainNewStack(this, unsignedStackCount, curStackCount);
 
-#if VERSION_STRING < WotLK
-    getOwner()->setAuraApplication(this);
-#endif
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        getOwner()->setAuraApplication(this);
 
     // Send aura update
     getOwner()->sendAuraUpdate(this, false);
@@ -601,11 +595,10 @@ void Aura::setCharges(uint16_t count, bool sendUpdatePacket/* = true*/)
     m_charges = count;
     if (sendUpdatePacket)
     {
-#if VERSION_STRING < WotLK
-        getOwner()->setAuraApplication(this);
-#else
-        getOwner()->sendAuraUpdate(this, false);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+            getOwner()->setAuraApplication(this);
+        else
+            getOwner()->sendAuraUpdate(this, false);
     }
 }
 
@@ -643,10 +636,11 @@ uint8_t Aura::getAuraFlags() const
     if (getMaxDuration() > 0 && !(getSpellInfo()->getAttributesExE() & ATTRIBUTESEXE_HIDE_DURATION))
         auraFlags |= AFLAG_DURATION;
 
-#if VERSION_STRING >= Cata
-    if (getSpellInfo()->getAttributesExH() & ATTRIBUTESEXH_SEND_AURA_EFFECT_AMOUNT)
-        auraFlags |= AFLAG_SEND_EFFECT_AMOUNT;
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+    {
+        if (getSpellInfo()->getAttributesExH() & ATTRIBUTESEXH_SEND_AURA_EFFECT_AMOUNT)
+            auraFlags |= AFLAG_SEND_EFFECT_AMOUNT;
+    }
 
     return auraFlags;
 }
@@ -756,19 +750,20 @@ uint32_t Aura::absorbDamage(uint8_t effIndex, uint32_t* dmg, bool initialCheck)
 
     auto remainingAbsorb = aurEff.getEffectDamage();
 
-#if VERSION_STRING >= WotLK
     // Handle aura effect 267
     AuraEffectModifier* aurEff267 = nullptr;
-    for (auto& tmpAurEff : m_auraEffects)
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
     {
-        if (tmpAurEff.getAuraEffectType() == SPELL_AURA_IMMUNE_NEGATIVE_AURA_SCHOOL_AND_CANCEL_AURA_WHEN_ABSORBED)
+        for (auto& tmpAurEff : m_auraEffects)
         {
-            remainingAbsorb = tmpAurEff.getEffectExtraField();
-            aurEff267 = &tmpAurEff;
-            break;
+            if (tmpAurEff.getAuraEffectType() == SPELL_AURA_IMMUNE_NEGATIVE_AURA_SCHOOL_AND_CANCEL_AURA_WHEN_ABSORBED)
+            {
+                remainingAbsorb = tmpAurEff.getEffectExtraField();
+                aurEff267 = &tmpAurEff;
+                break;
+            }
         }
     }
-#endif
 
     // Absorb damage is checked before packets are sent but the real absorption happens on health update
     if (initialCheck)
@@ -859,14 +854,10 @@ uint32_t Aura::absorbDamage(uint8_t effIndex, uint32_t* dmg, bool initialCheck)
             return 0;
         }
 
-#if VERSION_STRING >= WotLK
         if (aurEff267 != nullptr)
             aurEff267->setEffectExtraField(remainingAbsorb);
         else
             aurEff.setEffectDamage(remainingAbsorb);
-#else
-        aurEff.setEffectDamage(remainingAbsorb);
-#endif
     }
 
     return 0;
@@ -1160,7 +1151,9 @@ bool Aura::_canHasteAffectDuration() const
     if (getSpellInfo()->getAttributesExE() & ATTRIBUTESEXE_HASTE_AFFECTS_DURATION)
         return true;
 
-#if VERSION_STRING >= WotLK
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return false;
+
     const auto* const caster = getUnitCaster();
     if (caster == nullptr)
         return false;
@@ -1171,7 +1164,6 @@ bool Aura::_canHasteAffectDuration() const
         if (aurEff->getAura()->getSpellInfo()->isAuraEffectAffectingSpell(SPELL_AURA_ALLOW_HASTE_AFFECT_DURATION, getSpellInfo()))
             return true;
     }
-#endif
 
     return false;
 }

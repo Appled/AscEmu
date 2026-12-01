@@ -10084,8 +10084,7 @@ void Player::sendSpellCooldownEventPacket(uint32_t spellId)
     m_session->sendManagedPacket(managedPacket);
 }
 
-#if VERSION_STRING < Cata
-void Player::sendSpellModifierPacket(uint8_t spellGroup, uint8_t spellType, int32_t modifier, bool isPct)
+void Player::sendSpellModifierPacketPreCata(uint8_t spellGroup, uint8_t spellType, int32_t modifier, bool isPct) const
 {
     if (isPct)
     {
@@ -10098,21 +10097,20 @@ void Player::sendSpellModifierPacket(uint8_t spellGroup, uint8_t spellType, int3
         getSession()->sendManagedPacket(managedPacket);
     }
 }
-#else
-void Player::sendSpellModifierPacket(uint8_t spellType, std::vector<std::pair<uint8_t, float>> modValues, bool isPct)
+
+void Player::sendSpellModifierPacketPostCata(uint8_t spellType, std::vector<std::pair<uint8_t, float>>&& modValues, bool isPct) const
 {
     if (isPct)
     {
-        SmsgSetPctSpellModifier managedPacket(spellType, modValues);
+        SmsgSetPctSpellModifier managedPacket(spellType, std::move(modValues));
         getSession()->sendManagedPacket(managedPacket);
     }
     else
     {
-        SmsgSetFlatSpellModifier managedPacket(spellType, modValues);
+        SmsgSetFlatSpellModifier managedPacket(spellType, std::move(modValues));
         getSession()->sendManagedPacket(managedPacket);
     }
 }
-#endif
 
 void Player::sendLoginVerifyWorldPacket()
 {

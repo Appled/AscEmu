@@ -88,11 +88,9 @@ struct TrainerSpell
 
     static uint8_t getMaxRequiredSpellCount()
     {
-#if VERSION_STRING < Cata
-        return 3;
-#else
-        return 2;
-#endif
+        return !WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata) ?
+            3 :
+            2;
     }
 };
 

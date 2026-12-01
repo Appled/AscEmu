@@ -132,9 +132,7 @@ bool SpellInfo::hasEffectApplyAuraName(uint32_t auraType) const
     {
         if (Effect[i] != SPELL_EFFECT_APPLY_AURA && Effect[i] != SPELL_EFFECT_PERSISTENT_AREA_AURA && Effect[i] != SPELL_EFFECT_APPLY_ENEMY_AREA_AURA &&
             Effect[i] != SPELL_EFFECT_APPLY_FRIEND_AREA_AURA && Effect[i] != SPELL_EFFECT_APPLY_GROUP_AREA_AURA &&
-#if VERSION_STRING >= TBC
             Effect[i] != SPELL_EFFECT_APPLY_OWNER_AREA_AURA &&
-#endif
             Effect[i] != SPELL_EFFECT_APPLY_PET_AREA_AURA && Effect[i] != SPELL_EFFECT_APPLY_RAID_AREA_AURA)
             continue;
 
@@ -259,30 +257,32 @@ bool SpellInfo::isHealingEffect(uint8_t effIndex) const
             getEffect(effIndex) == SPELL_EFFECT_HEAL_MECHANICAL)
             return true;
 
-#if VERSION_STRING == Classic
-        // In classic these spells have SPELL_EFFECT_SCRIPT_EFFECT instead of heal effect
-        switch (Id)
+        if (WoW::isServerExpansion(WoW::Expansion::_Classic))
         {
-        case 635:   // Holy Light Rank 1
-        case 639:   // Holy Light Rank 2
-        case 647:   // Holy Light Rank 3
-        case 1026:  // Holy Light Rank 4
-        case 1042:  // Holy Light Rank 5
-        case 3472:  // Holy Light Rank 6
-        case 10328: // Holy Light Rank 7
-        case 10329: // Holy Light Rank 8
-        case 25292: // Holy Light Rank 9
-        case 19750: // Flash of Light Rank 1
-        case 19939: // Flash of Light Rank 2
-        case 19940: // Flash of Light Rank 3
-        case 19941: // Flash of Light Rank 4
-        case 19942: // Flash of Light Rank 5
-        case 19943: // Flash of Light Rank 6
-            return true;
-        default:
-            break;
+            // In classic these spells have SPELL_EFFECT_SCRIPT_EFFECT instead of heal effect
+            switch (Id)
+            {
+                case 635:   // Holy Light Rank 1
+                case 639:   // Holy Light Rank 2
+                case 647:   // Holy Light Rank 3
+                case 1026:  // Holy Light Rank 4
+                case 1042:  // Holy Light Rank 5
+                case 3472:  // Holy Light Rank 6
+                case 10328: // Holy Light Rank 7
+                case 10329: // Holy Light Rank 8
+                case 25292: // Holy Light Rank 9
+                case 19750: // Flash of Light Rank 1
+                case 19939: // Flash of Light Rank 2
+                case 19940: // Flash of Light Rank 3
+                case 19941: // Flash of Light Rank 4
+                case 19942: // Flash of Light Rank 5
+                case 19943: // Flash of Light Rank 6
+                    return true;
+                default:
+                    break;
+            }
         }
-#endif
+
         return false;
     }
     else
@@ -415,17 +415,13 @@ int32_t SpellInfo::getBasePowerCost(Unit* caster) const
                 case POWER_TYPE_RAGE:
                 case POWER_TYPE_FOCUS:
                 case POWER_TYPE_ENERGY:
-#if VERSION_STRING < Cata
                 case POWER_TYPE_HAPPINESS:
-#endif
                     powerCost += static_cast<int32_t>(caster->getMaxPower(getPowerType()) * getManaCostPercentage() / 100);
                     break;
-#if VERSION_STRING >= WotLK
                 case POWER_TYPE_RUNES:
                 case POWER_TYPE_RUNIC_POWER:
                     // In 3.3.5a only obsolete spells use these and have a non-null getManaCostPercentage
                     break;
-#endif
                 default:
                     sLogger.failure("SpellInfo::getBasePowerCost() : Unknown power type {} for spell id {}", getPowerType(), getId());
                     return 0;
@@ -452,11 +448,10 @@ bool SpellInfo::isNegativeAura() const
     {
         case SPELLFAMILY_WARRIOR:
         {
-#if VERSION_STRING >= TBC
             // Death Wish was made positive in late TBC
-            if (getSpellFamilyFlags(0) == 0x100000)
+            if (WoW::isServerExpansionAtLeast(WoW::Expansion::_TBC) && getSpellFamilyFlags(0) == 0x100000)
                 return false;
-#endif
+
             // Recklessness should be positive
             if (getSpellFamilyFlags(0) == 0x10)
                 return false;
@@ -524,15 +519,11 @@ bool SpellInfo::isNegativeAura() const
             case SPELL_AURA_GHOST:
             case SPELL_AURA_PERIODIC_POWER_BURN:
             case SPELL_AURA_AREA_CHARM:
-#if VERSION_STRING >= TBC
             case SPELL_AURA_MOD_DISARM_OFFHAND:
-#endif
-#if VERSION_STRING >= WotLK
             case SPELL_AURA_MOD_DISARM_RANGED:
             case SPELL_AURA_298:
             case SPELL_AURA_301:
             case SPELL_AURA_PREVENT_RESURRECTION:
-#endif
                 // No need to do other checks, definitely negative
                 return true;
             case SPELL_AURA_MOD_ATTACKSPEED:
@@ -567,13 +558,11 @@ bool SpellInfo::isNegativeAura() const
             case SPELL_AURA_MOD_HASTE:
             case SPELL_AURA_MOD_RANGED_HASTE:
             case SPELL_AURA_MOD_ATTACK_POWER_PCT:
-#if VERSION_STRING >= TBC
             case SPELL_AURA_MELEE_SLOW_PCT:
             case SPELL_AURA_INCREASE_TIME_BETWEEN_ATTACKS:
             case SPELL_AURA_INCREASE_CASTING_TIME_PCT:
             case SPELL_AURA_252:
             case SPELL_AURA_259:
-#endif
                 // Negative if effect value is negative
                 if (effValue < 0)
                     return true;
@@ -582,13 +571,9 @@ bool SpellInfo::isNegativeAura() const
             case SPELL_AURA_MOD_POWER_COST:
             case SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN:
             case SPELL_AURA_INCREASE_ATTACKER_SPELL_CRIT:
-#if VERSION_STRING >= TBC
             case SPELL_AURA_REDUCE_ATTACKER_CRICTICAL_HIT_CHANCE_PCT:
             case SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT:
-#endif
-#if VERSION_STRING >= WotLK
             case SPELL_AURA_INCREASE_SPELL_DOT_DAMAGE_PCT:
-#endif
                 // Negative if effect value is positive
                 if (effValue > 0)
                     return true;
@@ -680,21 +665,15 @@ uint32_t SpellInfo::getRequiredTargetMaskForEffectTarget(uint32_t implicitTarget
                 case SPELL_EFFECT_SUMMON_MULTIPLE_TOTEMS:
                 case SPELL_EFFECT_DESTROY_ALL_TOTEMS:
                 case SPELL_EFFECT_SKILL:
-#if VERSION_STRING >= TBC
                 case SPELL_EFFECT_UNKNOWN_131:
                 case SPELL_EFFECT_KILL_CREDIT:
-#if VERSION_STRING >= WotLK
                 case SPELL_EFFECT_DUAL_WIELD_2H:
-#endif
-#endif
                     targetMask = SPELL_TARGET_OBJECT_SELF;
                     break;
                 // TODO: possibly wotlk only
                 case SPELL_EFFECT_SUMMON_GUARDIAN:
-#if VERSION_STRING >= Cata
                 case SPELL_EFFECT_UNKNOWN_171:
                 case SPELL_EFFECT_UNKNOWN_179:
-#endif
                     targetMask = SPELL_TARGET_AREA;
                     break;
                 default:
@@ -910,11 +889,7 @@ uint32_t SpellInfo::getRequiredTargetMaskForEffect(uint8_t effectIndex, bool get
         const auto rangeEntry = sSpellRangeStore.lookupEntry(getRangeIndex());
         if (rangeEntry != nullptr)
         {
-#if VERSION_STRING >= WotLK
             if (rangeEntry->maxRangeFriendly == 0.0f && rangeEntry->maxRange == 0.0f)
-#else
-            if (rangeEntry->maxRange == 0.0f)
-#endif
             {
                 targetMask &= ~(SPELL_TARGET_REQUIRE_GAMEOBJECT | SPELL_TARGET_REQUIRE_UNIT);
             }
@@ -1268,11 +1243,10 @@ int32_t SpellInfo::calculateEffectValue(uint8_t effIndex, Unit* unitCaster/* = n
         }
     }
 
-#if VERSION_STRING >= Cata
-    basePoints = getEffectBasePoints(effIndex);
-#else
-    basePoints = getEffectBasePoints(effIndex) + 1;
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+        basePoints = getEffectBasePoints(effIndex);
+    else
+        basePoints = getEffectBasePoints(effIndex) + 1;
 
     forcedBasePoints.get(effIndex, &basePoints);
 
@@ -1348,9 +1322,7 @@ bool SpellInfo::isAreaAuraEffect(uint8_t effIndex, bool includePersistent/* = tr
         case SPELL_EFFECT_APPLY_PET_AREA_AURA:
         case SPELL_EFFECT_APPLY_FRIEND_AREA_AURA:
         case SPELL_EFFECT_APPLY_ENEMY_AREA_AURA:
-#if VERSION_STRING >= TBC
         case SPELL_EFFECT_APPLY_OWNER_AREA_AURA:
-#endif
             return true;
         default:
             break;
@@ -1414,32 +1386,28 @@ bool SpellInfo::isTriggerSpellCastedByCaster(SpellInfo const* triggeringSpell) c
     return false;
 }
 
-float_t SpellInfo::getMinRange([[maybe_unused]]bool friendly/* = false*/) const
+float_t SpellInfo::getMinRange(bool friendly/* = false*/) const
 {
     const auto* const rangeEntry = sSpellRangeStore.lookupEntry(getRangeIndex());
     if (rangeEntry == nullptr)
         return 0.0f;
 
-#if VERSION_STRING > TBC
-    if (friendly)
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) && friendly)
         return rangeEntry->minRangeFriendly;
-#endif
 
     return rangeEntry->minRange;
 }
 
-float_t SpellInfo::getMaxRange([[maybe_unused]]bool friendly/* = false*/, Object* caster/* = nullptr*/, Spell* spell/* = nullptr*/) const
+float_t SpellInfo::getMaxRange(bool friendly/* = false*/, Object* caster/* = nullptr*/, Spell* spell/* = nullptr*/) const
 {
     const auto* const rangeEntry = sSpellRangeStore.lookupEntry(getRangeIndex());
     if (rangeEntry == nullptr)
         return 0.0f;
 
     float_t range = 0.0f;
-#if VERSION_STRING > TBC
-    if (friendly)
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) && friendly)
         range = rangeEntry->maxRangeFriendly;
     else
-#endif
         range = rangeEntry->maxRange;
 
     if (caster != nullptr && caster->isCreatureOrPlayer())

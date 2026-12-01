@@ -1245,11 +1245,12 @@ void Unit::addUnitFlags2(uint32_t unitFlags2) { setUnitFlags2(getUnitFlags2() | 
 void Unit::removeUnitFlags2(uint32_t unitFlags2) { setUnitFlags2(getUnitFlags2() & ~unitFlags2); }
 bool Unit::hasUnitFlags2(uint32_t unitFlags2) const { return (getUnitFlags2() & unitFlags2) != 0; }
 
-
-#if VERSION_STRING < WotLK
 uint32_t Unit::getAura(uint8_t slot) const { return getField<uint32_t>(UnitField::Aura, slot); }
 void Unit::setAura(Aura const* aur, bool apply)
 {
+    if (!hasField(UnitField::Aura))
+        return;
+
     if (aur == nullptr)
         return;
 
@@ -1264,6 +1265,9 @@ void Unit::setAura(Aura const* aur, bool apply)
 uint32_t Unit::getAuraFlags(uint8_t slot) const { return getField<uint32_t>(UnitField::AuraFlags, slot); }
 void Unit::setAuraFlags(Aura const* aur, bool apply)
 {
+    if (!hasField(UnitField::AuraFlags))
+        return;
+
     if (aur == nullptr)
         return;
 
@@ -1288,6 +1292,9 @@ void Unit::setAuraFlags(Aura const* aur, bool apply)
 uint32_t Unit::getAuraLevel(uint8_t slot) const { return getField<uint32_t>(UnitField::AuraLevels, slot); }
 void Unit::setAuraLevel(Aura* aur)
 {
+    if (!hasField(UnitField::AuraLevels))
+        return;
+
     if (aur == nullptr)
         return;
 
@@ -1310,6 +1317,9 @@ void Unit::setAuraLevel(Aura* aur)
 uint32_t Unit::getAuraApplication(uint8_t slot) const { return getField<uint32_t>(UnitField::AuraApplications, slot); }
 void Unit::setAuraApplication(Aura const* aur)
 {
+    if (!hasField(UnitField::AuraApplications))
+        return;
+
     if (aur == nullptr)
         return;
 
@@ -1330,7 +1340,6 @@ void Unit::setAuraApplication(Aura const* aur)
 
     setField<uint32_t>(UnitField::AuraApplications, val, index);
 }
-#endif
 
 uint32_t Unit::getAuraState() const { return getField<uint32_t>(UnitField::AuraState); }
 void Unit::setAuraState(uint32_t state) { setField<uint32_t>(UnitField::AuraState, state); }
@@ -3937,11 +3946,9 @@ void Unit::addSpellModifier(AuraEffectModifier const* aurEff, bool apply)
         return;
 
     const auto aur = aurEff->getAura();
-    if (isPlayer())
+    if (const auto* thisPlayer = ToPlayer())
     {
-#if VERSION_STRING >= Cata
         std::vector<std::pair<uint8_t, float>> modValues;
-#endif
         const auto isPct = aurEff->getAuraEffectType() == SPELL_AURA_ADD_PCT_MODIFIER;
         uint8_t groupNum = 0, intBit = 0;
         for (uint8_t bit = 0; bit < SPELL_GROUPS; ++bit, ++intBit)
@@ -3965,18 +3972,15 @@ void Unit::addSpellModifier(AuraEffectModifier const* aurEff, bool apply)
                 }
                 totalMod += apply ? aurEff->getEffectDamage() : -aurEff->getEffectDamage();
 
-#if VERSION_STRING < Cata
-                static_cast<Player*>(this)->sendSpellModifierPacket(bit, static_cast<uint8_t>(aurEff->getEffectMiscValue()), totalMod, isPct);
-#else
-                modValues.push_back(std::make_pair(bit, static_cast<float>(totalMod)));
-#endif
+                if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+                    thisPlayer->sendSpellModifierPacketPreCata(bit, static_cast<uint8_t>(aurEff->getEffectMiscValue()), totalMod, isPct);
+                else
+                    modValues.emplace_back(bit, static_cast<float>(totalMod));
             }
         }
 
-#if VERSION_STRING >= Cata
-        dynamic_cast<Player*>(this)->sendSpellModifierPacket(static_cast<uint8_t>(aurEff->getEffectMiscValue()), modValues, isPct);
-        modValues.clear();
-#endif
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            thisPlayer->sendSpellModifierPacketPostCata(static_cast<uint8_t>(aurEff->getEffectMiscValue()), std::move(modValues), isPct);
     }
 
     if (apply)

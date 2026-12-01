@@ -303,8 +303,6 @@ public:
     void removeUnitFlags2(uint32_t unitFlags2);
     bool hasUnitFlags2(uint32_t unitFlags2) const;
 
-
-#if VERSION_STRING < WotLK
     uint32_t getAura(uint8_t slot) const;
     void setAura(Aura const* aur, bool apply);
 
@@ -316,7 +314,6 @@ public:
 
     uint32_t getAuraApplication(uint8_t slot) const;
     void setAuraApplication(Aura const* aur);
-#endif
 
     uint32_t getAuraState() const;
     void setAuraState(uint32_t state);

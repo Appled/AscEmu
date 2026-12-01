@@ -447,12 +447,10 @@ uint8_t Spell::DidHit(uint32_t effindex, Unit* target)
     /* Check if the player target is able to deflect spells                 */
     /* Currently (3.3.5a) there is only spell doing that: Deterrence        */
     /************************************************************************/
-#if VERSION_STRING >= WotLK
     if (p_victim && p_victim->hasAuraWithAuraEffect(SPELL_AURA_DEFLECT_SPELLS))
     {
         return SPELL_DID_HIT_DEFLECT;
     }
-#endif
 
     // APGL End
     // MIT Start
@@ -563,13 +561,11 @@ uint8_t Spell::DidHit(uint32_t effindex, Unit* target)
                 return SPELL_DID_HIT_IMMUNE;
         }
 
-#if VERSION_STRING >= TBC
         if (target->hasSpellImmunity(SPELL_IMMUNITY_SPELL_HASTE))
         {
             if (getSpellInfo()->getEffectApplyAuraName(static_cast<uint8_t>(effindex)) == SPELL_AURA_INCREASE_CASTING_TIME_PCT)
                 return SPELL_DID_HIT_IMMUNE;
         }
-#endif
 
         if (target->hasSpellImmunity(SPELL_IMMUNITY_INTERRUPT_CAST))
         {
@@ -602,11 +598,8 @@ uint8_t Spell::DidHit(uint32_t effindex, Unit* target)
 
         if (target->hasSpellImmunity(SPELL_IMMUNITY_KNOCKBACK))
         {
-            if (getSpellInfo()->getEffect(static_cast<uint8_t>(effindex)) == SPELL_EFFECT_KNOCK_BACK
-#if VERSION_STRING >= TBC
-                || getSpellInfo()->getEffect(static_cast<uint8_t>(effindex)) == SPELL_EFFECT_KNOCK_BACK_DEST
-#endif
-            )
+            if (getSpellInfo()->getEffect(static_cast<uint8_t>(effindex)) == SPELL_EFFECT_KNOCK_BACK ||
+                getSpellInfo()->getEffect(static_cast<uint8_t>(effindex)) == SPELL_EFFECT_KNOCK_BACK_DEST)
                 return SPELL_DID_HIT_IMMUNE;
         }
 
@@ -1974,11 +1967,11 @@ uint16_t Spell::CanCast(bool /*tolerate*/)
                         return SPELL_FAILED_NOT_FISHABLE;
 
                     if (ground + 0.75 > liquidLevel)
-#if VERSION_STRING > Classic
-                        return SPELL_FAILED_TOO_SHALLOW;
-#else
-                        return SPELL_FAILED_NOT_FISHABLE;
-#endif
+                    {
+                        return WoW::isServerExpansion(WoW::Expansion::_Classic) ?
+                            SPELL_FAILED_NOT_FISHABLE :
+                            SPELL_FAILED_TOO_SHALLOW;
+                    }
 
                     // if we are already fishing, don't cast it again
                     if (p_caster->getSummonedObject())

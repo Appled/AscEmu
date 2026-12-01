@@ -1028,10 +1028,9 @@ void Aura::spellAuraEffectPeriodicDamage(AuraEffectModifier* aurEff, bool apply)
     }
     else
     {
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
 
         if (m_spellInfo->custom_BGR_one_buff_on_target & SPELL_TYPE_WARLOCK_IMMOLATE)
             m_target->removeAuraStateAndAuras(AURASTATE_FLAG_CONFLAGRATE);
@@ -1091,10 +1090,9 @@ void Aura::spellAuraEffectPeriodicHeal(AuraEffectModifier* aurEff, bool apply)
     }
     else
     {
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
     }
 }
 
@@ -1108,10 +1106,9 @@ void Aura::spellAuraEffectPeriodicHealPct(AuraEffectModifier* aurEff, bool apply
     }
     else
     {
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
     }
 }
 
@@ -1128,10 +1125,9 @@ void Aura::spellAuraEffectPeriodicPowerPct(AuraEffectModifier* aurEff, bool appl
     }
     else
     {
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
     }
 }
 
@@ -1171,10 +1167,9 @@ void Aura::spellAuraEffectPeriodicTriggerSpell(AuraEffectModifier* aurEff, bool 
     }
     else
     {
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
     }
 }
 
@@ -1191,10 +1186,9 @@ void Aura::spellAuraEffectPeriodicEnergize(AuraEffectModifier* aurEff, bool appl
     }
     else
     {
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
     }
 }
 
@@ -1228,11 +1222,7 @@ void Aura::spellAuraEffectModShapeshift(AuraEffectModifier* aurEff, bool apply)
 
     // Some forms have two additional hidden passive aura
     uint32_t passiveSpellId = 0, secondaryPassiveSpell = 0;
-#if VERSION_STRING > Classic
     auto modelId = shapeshiftForm->modelId;
-#else
-    uint32_t modelId = 0;
-#endif
     auto freeMovements = false, removePolymorph = false;
 
     switch (shapeshiftForm->id)
@@ -1349,7 +1339,6 @@ void Aura::spellAuraEffectModShapeshift(AuraEffectModifier* aurEff, bool apply)
                     getPlayerOwner()->setPower(POWER_TYPE_RAGE, getPlayerOwner()->m_retaineDrage);
             }
         } break;
-#if VERSION_STRING >= WotLK
         case FORM_METAMORPHOSIS:
         {
             // This form has a lot of passive auras
@@ -1369,7 +1358,6 @@ void Aura::spellAuraEffectModShapeshift(AuraEffectModifier* aurEff, bool apply)
                 getOwner()->removeAllAurasById(61610);
             }
         } break;
-#endif
         // Druid's epic flying form
         case FORM_SWIFT:
         {
@@ -1384,9 +1372,9 @@ void Aura::spellAuraEffectModShapeshift(AuraEffectModifier* aurEff, bool apply)
         } break;
         case FORM_SHADOW:
         {
-#if VERSION_STRING >= WotLK
-            passiveSpellId = 49868;
-#endif
+            if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+                passiveSpellId = 49868;
+
             // todo: is this needed?
             if (apply && getPlayerOwner() != nullptr)
                 getPlayerOwner()->sendSpellCooldownEventPacket(getSpellId());
@@ -1440,11 +1428,8 @@ void Aura::spellAuraEffectModShapeshift(AuraEffectModifier* aurEff, bool apply)
                 // Check if the transform spell has higher priority
                 // Also, check for skeleton transforms (i.e. Noggenfogger Elixir) which overwrite shapeshifting in Classic
                 const auto takePriority = (transformSpell->getAttributes() & ATTRIBUTES_IGNORE_INVULNERABILITY && transformSpell->getAttributesEx() & ATTRIBUTESEX_NO_INITIAL_AGGRO) || transformSpell->getAttributesExC() & ATTRIBUTESEXC_HIGH_PRIORITY;
-                if (takePriority || transformSpell->isNegativeAura()
-#if VERSION_STRING == Classic
-                    || transformSpell->getAttributes() == 0x28000000
-#endif
-                    )
+                if (takePriority || transformSpell->isNegativeAura() ||
+                    (WoW::isServerExpansion(WoW::Expansion::_Classic) && transformSpell->getAttributes() == 0x28000000))
                     overWriteDisplay = false;
             }
 
@@ -1562,7 +1547,6 @@ void Aura::spellAuraEffectPeriodicLeech(AuraEffectModifier* aurEff, bool apply)
 
         if (casterUnit != nullptr)
         {
-#if VERSION_STRING <= Cata
             // Hackfix from legacy method
             // Apply bonus from [Warlock] Soul Siphon
             if (casterUnit->m_soulSiphon.m_amount)
@@ -1625,7 +1609,6 @@ void Aura::spellAuraEffectPeriodicLeech(AuraEffectModifier* aurEff, bool apply)
                     pct = casterUnit->m_soulSiphon.m_max;
                 damage += aurEff->getEffectFloatDamage() * pct / 100;
             }
-#endif
         }
 
         aurEff->setEffectDamage(damage);
@@ -1636,10 +1619,9 @@ void Aura::spellAuraEffectPeriodicLeech(AuraEffectModifier* aurEff, bool apply)
     }
     else
     {
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
     }
 }
 
@@ -1716,10 +1698,9 @@ void Aura::spellAuraEffectPeriodicHealthFunnel(AuraEffectModifier* aurEff, bool 
     }
     else
     {
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
     }
 }
 
@@ -1733,10 +1714,9 @@ void Aura::spellAuraEffectPeriodicManaLeech(AuraEffectModifier* aurEff, bool app
     }
     else
     {
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
     }
 }
 
@@ -1784,13 +1764,11 @@ void Aura::spellAuraEffectModPowerRegen(AuraEffectModifier* aurEff, bool /*apply
         case POWER_TYPE_ENERGY:
             getOwner()->updateEnergyRegeneration();
             break;
-#if VERSION_STRING >= WotLK
         case POWER_TYPE_RUNIC_POWER:
             if (getPlayerOwner() == nullptr)
                 break;
             getPlayerOwner()->updateRunicPowerRegeneration();
             break;
-#endif
         default:
             break;
     }
@@ -1806,10 +1784,9 @@ void Aura::spellAuraEffectPeriodicDamagePercent(AuraEffectModifier* aurEff, bool
     }
     else
     {
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
     }
 }
 
@@ -2127,10 +2104,9 @@ void Aura::spellAuraEffectPeriodicPowerBurn(AuraEffectModifier* aurEff, bool app
     }
     else
     {
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
     }
 }
 
@@ -2147,10 +2123,9 @@ void Aura::spellAuraEffectPeriodicTriggerDummy(AuraEffectModifier* aurEff, bool 
         if (!sScriptMgr.CallScriptedDummyAura(getSpellId(), aurEff->getEffectIndex(), this, false))
             sLogger.debugAuraEffect("Spell aura {} has a periodic trigger dummy effect but no handler for it.", getSpellId());
 
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
     }
 }
 
@@ -2168,10 +2143,9 @@ void Aura::spellAuraEffectPeriodicTriggerSpellWithValue(AuraEffectModifier* aurE
     }
     else
     {
-#if VERSION_STRING < Cata
         // Prior to cata periodic timer was resetted on refresh
-        aurEff->setEffectPeriodicTimer(0);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            aurEff->setEffectPeriodicTimer(0);
     }
 }
 

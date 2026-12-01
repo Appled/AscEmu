@@ -520,11 +520,9 @@ void Spell::spellEffectHealthLeech(uint8_t effIndex)
     if (m_unitTarget == nullptr || !m_unitTarget->isAlive())
         return;
 
-#if VERSION_STRING < WotLK
-    auto* const affectingCaster = m_caster;
-#else
-    auto* const affectingCaster = m_originalCaster != nullptr ? m_originalCaster : m_caster;
-#endif
+    auto* const affectingCaster = !WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) ?
+        m_caster :
+        m_originalCaster != nullptr ? m_originalCaster : m_caster;
     m_targetDamageInfo = affectingCaster->doSpellDamage(m_unitTarget, getSpellInfo()->getId(), static_cast<float_t>(damage), effIndex, m_triggeredSpell, false, true, m_targetDamageInfo.critChance, this);
     isTargetDamageInfoSet = true;
 }
@@ -625,12 +623,11 @@ void Spell::spellEffectSkillStep(uint8_t effectIndex)
         return;
 
     auto skillId = static_cast<uint16_t>(getSpellInfo()->getEffectMiscValue(effectIndex));
-#if VERSION_STRING <= WotLK
+
     // TODO: check if this is needed anymore
     // Legacy comment: somehow for lockpicking misc is different than the skill :s
-    if (skillId == 242)
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata) && skillId == 242)
         skillId = SKILL_LOCKPICKING;
-#endif
 
     m_playerTarget->applySkillStep(skillId, static_cast<uint16_t>(damage));
 }
@@ -872,11 +869,9 @@ void Spell::SpellEffectSchoolDMG(uint8_t effectIndex) // dmg school
     bool static_damage = false;
     bool force_crit = false;
 
-#if VERSION_STRING < WotLK
-    auto* const affectingCaster = m_caster;
-#else
-    auto* const affectingCaster = m_originalCaster != nullptr ? m_originalCaster : m_caster;
-#endif
+    auto* const affectingCaster = !WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) ?
+        m_caster :
+        m_originalCaster != nullptr ? m_originalCaster : m_caster;
     auto* const affectingUnitCaster = affectingCaster->ToUnit();
 
     if (getSpellInfo()->getEffectChainTarget(effectIndex))    //chain
@@ -1175,13 +1170,16 @@ void Spell::SpellEffectSchoolDMG(uint8_t effectIndex) // dmg school
             {
                 if (p_caster != nullptr)
                 {
-#if VERSION_STRING != Classic
-                    Item* it = p_caster->getItemInterface()->GetInventoryItem(EQUIPMENT_SLOT_OFFHAND);
-                    if (it && it->getItemProperties() && it->getItemProperties()->InventoryType == INVTYPE_SHIELD)
-                        dmg = Util::float2int32(1.3f * p_caster->getShieldBlock());
-#else
-                    dmg += Util::float2int32(1.30f * p_caster->getCombatRating(CR_BLOCK) + getSpellInfo()->getEffectBasePoints(0));
-#endif
+                    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_TBC))
+                    {
+                        Item* it = p_caster->getItemInterface()->GetInventoryItem(EQUIPMENT_SLOT_OFFHAND);
+                        if (it && it->getItemProperties() && it->getItemProperties()->InventoryType == INVTYPE_SHIELD)
+                            dmg = Util::float2int32(1.3f * p_caster->getShieldBlock());
+                    }
+                    else
+                    {
+                        dmg += Util::float2int32(1.30f * p_caster->getCombatRating(CR_BLOCK) + getSpellInfo()->getEffectBasePoints(0));
+                    }
                 }
             } break;
 
@@ -1393,11 +1391,9 @@ void Spell::SpellEffectSchoolDMG(uint8_t effectIndex) // dmg school
             {
                 if (p_caster != NULL)
                 {
-#if VERSION_STRING != Classic
                     Item* it = static_cast<Item*>(p_caster->getItemInterface()->GetInventoryItem(EQUIPMENT_SLOT_OFFHAND));
                     if (it && it->getItemProperties() && it->getItemProperties()->InventoryType == INVTYPE_SHIELD)
                         dmg = p_caster->getUInt32Value(PLAYER_SHIELD_BLOCK);
-#endif
                 }
             }break;*/
             case 34428:
@@ -1550,7 +1546,6 @@ void Spell::SpellEffectSchoolDMG(uint8_t effectIndex) // dmg school
             case 49051:
             case 49052:
             {
-#if VERSION_STRING < Cata
                 if (p_caster != nullptr)
                 {
                     Item* pItem = p_caster->getItemInterface()->GetInventoryItem(EQUIPMENT_SLOT_RANGED);
@@ -1573,7 +1568,6 @@ void Spell::SpellEffectSchoolDMG(uint8_t effectIndex) // dmg school
 
                     dmg = Util::float2int32(ammodmg + bowdmg) + stundmg;
                 }
-#endif
             }break;
             case 64422: // Sonic Screech, Auriaya encounter
             case 64688:
@@ -1604,9 +1598,7 @@ void Spell::SpellEffectSchoolDMG(uint8_t effectIndex) // dmg school
             case WARRIOR:
             case ROGUE:
             case HUNTER:
-#if VERSION_STRING > TBC
             case DEATHKNIGHT:
-#endif
                 static_damage = true; //No spells from these classes benefit from spell damage. Prevents Arc hunters, frost DKs, etc.
                 break;
             default:
@@ -1968,11 +1960,9 @@ void Spell::SpellEffectPowerDrain(uint8_t effectIndex)  // Power Drain
 
 void Spell::SpellEffectHeal(uint8_t effectIndex) // Heal
 {
-#if VERSION_STRING < WotLK
-    auto* const affectingCaster = m_caster;
-#else
-    auto* const affectingCaster = m_originalCaster != nullptr ? m_originalCaster : m_caster;
-#endif
+    auto* const affectingCaster = !WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) ?
+        m_caster :
+        m_originalCaster != nullptr ? m_originalCaster : m_caster;
 
     if (auto* const affectingPlrCaster = affectingCaster->ToPlayer())
     {
@@ -3086,7 +3076,6 @@ void Spell::SpellEffectSummonCompanion(uint32_t /*i*/, [[maybe_unused]] WDB::Str
     if (u_caster == nullptr)
         return;
 
-#if VERSION_STRING > TBC
     if (u_caster->getCritterGuid() != 0)
     {
         auto critter = u_caster->getWorldMapUnit(u_caster->getCritterGuid());
@@ -3111,7 +3100,6 @@ void Spell::SpellEffectSummonCompanion(uint32_t /*i*/, [[maybe_unused]] WDB::Str
         return;
 
     u_caster->setCritterGuid(summon->getGuid());
-#endif
 }
 
 void Spell::SpellEffectSummonVehicle(uint32_t /*i*/, WDB::Structures::SummonPropertiesEntry const* /*spe*/, CreatureProperties const* properties_, LocationVector& v)
@@ -3261,11 +3249,9 @@ void Spell::SpellEffectWeaponDmgPerc(uint8_t effectIndex) // Weapon Percent dama
 
         dmg = m_unitTarget->applySpellDamageBonusTaken(m_spellInfo, dmg);
 
-#if VERSION_STRING < WotLK
-        auto* const affectingCaster = m_caster;
-#else
-        auto* const affectingCaster = m_originalCaster != nullptr ? m_originalCaster : m_caster;
-#endif
+        auto* const affectingCaster = !WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) ?
+            m_caster :
+            m_originalCaster != nullptr ? m_originalCaster : m_caster;
         m_targetDamageInfo = affectingCaster->doSpellDamage(m_unitTarget, getSpellInfo()->getId(), dmg, effectIndex, m_triggeredSpell, false, false, m_targetDamageInfo.critChance, this);
         isTargetDamageInfoSet = true;
     }
@@ -3394,11 +3380,17 @@ void Spell::SpellEffectOpenLock(uint8_t effectIndex)
     uint32_t locktype = getSpellInfo()->getEffectMiscValue(effectIndex);
     switch (locktype)
     {
-#if VERSION_STRING <= WotLK
         case LOCKTYPE_PICKLOCK:
         {
             uint32_t v = 0;
-            uint32_t lockskill = p_caster->getSkillLineCurrent(SKILL_LOCKPICKING);
+            uint32_t lockskill = 0;
+            // Lock picking is no longer skill in Cata+
+            if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Shadowlands))
+                lockskill = p_caster->getLevel();
+            else if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+                lockskill = p_caster->getLevel() * 5;
+            else
+                lockskill = p_caster->getSkillLineCurrent(SKILL_LOCKPICKING);
 
             if (m_itemTarget)
             {
@@ -3416,7 +3408,9 @@ void Spell::SpellEffectOpenLock(uint8_t effectIndex)
                         v = lock->minlockskill[j];
                         m_itemTarget->m_isLocked = false;
                         m_itemTarget->addFlags(ITEM_FLAG_LOOTABLE);
-                        DetermineSkillUp(SKILL_LOCKPICKING, v / 5);
+
+                        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+                            DetermineSkillUp(SKILL_LOCKPICKING, v / 5);
                         break;
                     }
                 }
@@ -3449,7 +3443,8 @@ void Spell::SpellEffectOpenLock(uint8_t effectIndex)
                                 else
                                     sLootMgr.fillGOLoot(p_caster, &pLGO->loot, m_gameObjTarget->GetGameObjectProperties()->raw.parameter_1, 0);
 
-                                DetermineSkillUp(SKILL_LOCKPICKING, v / 5);     //to prevent free skill up
+                                if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+                                    DetermineSkillUp(SKILL_LOCKPICKING, v / 5);     //to prevent free skill up
                             }
                         }
                         loottype = LOOT_CORPSE;
@@ -3460,7 +3455,6 @@ void Spell::SpellEffectOpenLock(uint8_t effectIndex)
             }
         }
         break;
-#endif
         case LOCKTYPE_HERBALISM:
         {
             if (!m_gameObjTarget) return;
@@ -3647,9 +3641,11 @@ void Spell::SpellEffectTransformItem(uint8_t effectIndex)
 }
 
 // companion spells of 5.x and later teach a pet of the journal instead of a spell
-static bool learnBattlePet([[maybe_unused]] Player* player, [[maybe_unused]] uint32_t spellId)
+static bool learnBattlePet(Player* player, uint32_t spellId)
 {
-#if VERSION_STRING >= Mop
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop))
+        return false;
+
     const auto* species = sBattlePetMgr.getSpeciesBySpell(spellId);
     if (species == nullptr || player == nullptr || player->getSession() == nullptr)
         return false;
@@ -3664,9 +3660,6 @@ static bool learnBattlePet([[maybe_unused]] Player* player, [[maybe_unused]] uin
 
     battlePets.learnSpecies(species->id);
     return true;
-#else
-    return false;
-#endif
 }
 
 void Spell::SpellEffectLearnSpell(uint8_t effectIndex) // Learn Spell
@@ -4208,11 +4201,9 @@ void Spell::SpellEffectSummonPet(uint8_t effectIndex) //summon - pet
             const auto petno = foundPetId.value();
             if (p_caster->isPetRequiringTemporaryUnsummon())
             {
-#if VERSION_STRING < WotLK
-                sendCastResult(SPELL_FAILED_TRY_AGAIN);
-#else
-                sendCastResult(SPELL_FAILED_CANT_DO_THAT_RIGHT_NOW);
-#endif
+                sendCastResult(WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) ?
+                    SPELL_FAILED_CANT_DO_THAT_RIGHT_NOW :
+                    SPELL_FAILED_TRY_AGAIN);
                 return;
             }
 
@@ -4360,11 +4351,9 @@ void Spell::SpellEffectPowerBurn(uint8_t effectIndex) // power burn
     if (m_unitTarget == nullptr || !m_unitTarget->isAlive() || m_unitTarget->getPowerType() != POWER_TYPE_MANA)
         return;
 
-#if VERSION_STRING < WotLK
-    auto* const affectingCaster = m_caster;
-#else
-    auto* const affectingCaster = m_originalCaster != nullptr ? m_originalCaster : m_caster;
-#endif
+    auto* const affectingCaster = !WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) ?
+        m_caster :
+        m_originalCaster != nullptr ? m_originalCaster : m_caster;
 
     if (m_unitTarget->isPlayer())
     {
@@ -4597,9 +4586,8 @@ void Spell::SpellEffectAddFarsight(uint8_t effectIndex) // Add Farsight
     p_caster->getWorldMap()->changeFarsightLocation(p_caster, dynObj);
 }
 
-void Spell::SpellEffectUseGlyph([[maybe_unused]] uint8_t effectIndex)
+void Spell::SpellEffectUseGlyph(uint8_t effectIndex)
 {
-#if VERSION_STRING > TBC
     if (!p_caster)
         return;
 
@@ -4647,7 +4635,6 @@ void Spell::SpellEffectUseGlyph([[maybe_unused]] uint8_t effectIndex)
         p_caster->m_specs[p_caster->m_talentActiveSpec].setGlyph(static_cast<uint16_t>(glyph_new), glyphSlot);
         p_caster->sendTalentsInfo();
     }
-#endif
 }
 
 void Spell::SpellEffectHealMechanical(uint8_t /*effectIndex*/)
@@ -4655,11 +4642,9 @@ void Spell::SpellEffectHealMechanical(uint8_t /*effectIndex*/)
     if (!m_unitTarget || !m_unitTarget->isCreature() || static_cast< Creature* >(m_unitTarget)->GetCreatureProperties()->Type != UNIT_TYPE_MECHANICAL)
         return;
 
-#if VERSION_STRING < WotLK
-    auto* const affectingCaster = m_caster;
-#else
-    auto* const affectingCaster = m_originalCaster != nullptr ? m_originalCaster : m_caster;
-#endif
+    auto* const affectingCaster = !WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) ?
+        m_caster :
+        m_originalCaster != nullptr ? m_originalCaster : m_caster;
     m_targetDamageInfo = affectingCaster->doSpellHealing(m_unitTarget, getSpellInfo()->getId(), static_cast<float_t>(damage), m_triggeredSpell, false, false, m_targetDamageInfo.critChance, this);
     isTargetDamageInfoSet = true;
 }
@@ -5028,7 +5013,6 @@ void Spell::SpellEffectKnockBack(uint8_t effectIndex)
         return;
 
     float x, y;
-#if VERSION_STRING >= TBC
     if (m_spellInfo->getEffect(effectIndex) == SPELL_EFFECT_KNOCK_BACK_DEST)
     {
         if (m_targets.hasDestination())
@@ -5041,7 +5025,6 @@ void Spell::SpellEffectKnockBack(uint8_t effectIndex)
             return;
     }
     else
-#endif
     {
         m_caster->getPosition(x, y);
     }
@@ -5306,12 +5289,13 @@ void Spell::SpellEffectSummonDeadPet(uint8_t /*effectIndex*/)
         if (p_caster->hasUnitFlags(UNIT_FLAG_PVP_ATTACKABLE))
             pPet->addUnitFlags(UNIT_FLAG_PVP_ATTACKABLE);
 
-#if VERSION_STRING == TBC
-        if (p_caster->hasUnitFlags(UNIT_FLAG_PVP_ATTACKABLE))
-            pPet->setPositiveAuraLimit(POS_AURA_LIMIT_PVP_ATTACKABLE);
-        else
-            pPet->setPositiveAuraLimit(POS_AURA_LIMIT_CREATURE);
-#endif
+        if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        {
+            if (p_caster->hasUnitFlags(UNIT_FLAG_PVP_ATTACKABLE))
+                pPet->setPositiveAuraLimit(POS_AURA_LIMIT_PVP_ATTACKABLE);
+            else
+                pPet->setPositiveAuraLimit(POS_AURA_LIMIT_CREATURE);
+        }
     }
     else
     {
@@ -5982,9 +5966,8 @@ void Spell::SpellEffectForgetSpecialization(uint8_t effectIndex)
     sLogger.debugSpellEffect("Player {} have forgot spell {} from spell {} (caster: {}).", m_playerTarget->getGuidLow(), spellid, getSpellInfo()->getId(), m_caster->getGuidLow());
 }
 
-void Spell::spellEffectDestroyItem([[maybe_unused]] uint8_t effectIndex)
+void Spell::spellEffectDestroyItem(uint8_t effectIndex)
 {
-#if VERSION_STRING >= Cata
     // effects targeting the caster run without a target pointer
     Player* player = m_playerTarget != nullptr ? m_playerTarget : p_caster;
     if (player == nullptr)
@@ -5996,7 +5979,6 @@ void Spell::spellEffectDestroyItem([[maybe_unused]] uint8_t effectIndex)
 
     if (const uint32_t count = player->getItemInterface()->GetItemCount(itemId, true))
         player->getItemInterface()->RemoveItemAmt(itemId, count);
-#endif
 }
 
 void Spell::SpellEffectKillCredit(uint8_t effectIndex)
@@ -6004,12 +5986,10 @@ void Spell::SpellEffectKillCredit(uint8_t effectIndex)
     CreatureProperties const* ci = sMySQLStore.getCreatureProperties(getSpellInfo()->getEffectMiscValue(effectIndex));
     sLogger.debug("SpellEffectKillCredit: spell {} credit {} playerTarget {} properties {}", getSpellInfo()->getId(), getSpellInfo()->getEffectMiscValue(effectIndex), m_playerTarget != nullptr, ci != nullptr);
 
-#if VERSION_STRING >= Mop
     // effects targeting the caster run without a target pointer, the credit goes to the casting player
-    Player* player = m_playerTarget != nullptr ? m_playerTarget : p_caster;
-#else
-    Player* player = m_playerTarget;
-#endif
+    Player* player = WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop) ?
+        m_playerTarget != nullptr ? m_playerTarget : p_caster :
+        m_playerTarget;
 
     if (player != nullptr && ci != nullptr)
         sQuestMgr._OnPlayerKill(player, getSpellInfo()->getEffectMiscValue(effectIndex), false);
@@ -6093,11 +6073,8 @@ void Spell::SpellEffectDualWield2H(uint8_t /*effectIndex*/)
     m_playerTarget->setDualWield2H(true);
 }
 
-void Spell::SpellEffectEnchantItemPrismatic([[maybe_unused]] uint8_t effectIndex)
+void Spell::SpellEffectEnchantItemPrismatic(uint8_t effectIndex)
 {
-#if VERSION_STRING < WotLK
-    return;
-#else
     if (!m_itemTarget || !p_caster)
         return;
 
@@ -6120,7 +6097,6 @@ void Spell::SpellEffectEnchantItemPrismatic([[maybe_unused]] uint8_t effectIndex
         return; // Apply failed
 
     m_itemTarget->m_isDirty = true;
-#endif
 }
 
 void Spell::SpellEffectCreateItem2(uint8_t effectIndex) // Create item
@@ -6179,11 +6155,10 @@ void Spell::SpellEffectRenamePet(uint8_t /*effectIndex*/)
         !static_cast< Pet* >(m_unitTarget)->getPlayerOwner() || static_cast< Pet* >(m_unitTarget)->getPlayerOwner()->getClass() != HUNTER)
         return;
 
-#if VERSION_STRING == Classic
-    m_unitTarget->addUnitFlags(UNIT_FLAG_PET_CAN_BE_RENAMED);
-#else
-    m_unitTarget->addPetFlags(PET_FLAG_CAN_BE_RENAMED);
-#endif
+    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        m_unitTarget->addUnitFlags(UNIT_FLAG_PET_CAN_BE_RENAMED);
+    else
+        m_unitTarget->addPetFlags(PET_FLAG_CAN_BE_RENAMED);
 }
 
 void Spell::SpellEffectRestoreHealthPct(uint8_t /*effectIndex*/)
@@ -6205,9 +6180,9 @@ void Spell::SpellEffectLearnSpec(uint8_t /*effectIndex*/)
 
 void Spell::SpellEffectActivateSpec(uint8_t /*effectIndex*/)
 {
-#ifndef FT_DUAL_SPEC
-    return;
-#else
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return;
+
     if (p_caster == nullptr)
         return;
 
@@ -6233,7 +6208,6 @@ void Spell::SpellEffectActivateSpec(uint8_t /*effectIndex*/)
     // TODO: check if player even have learnt secondary spec
     uint8_t NewSpec = p_caster->m_talentActiveSpec == SPEC_PRIMARY ? SPEC_SECONDARY : SPEC_PRIMARY; // Check if primary spec is on or not
     p_caster->activateTalentSpec(NewSpec);
-#endif
 }
 
 void Spell::SpellEffectDurabilityDamage(uint8_t effectIndex)
