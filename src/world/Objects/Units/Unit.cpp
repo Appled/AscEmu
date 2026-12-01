@@ -132,6 +132,8 @@ Unit::Unit() :
     m_auraList.resize(AuraSlots::getTotalSlotEnd());
     m_auraVisualList.resize(AuraSlots::getNegativeVisualSlotEnd(), 0);
 
+    m_regenerationTimers.resize(RegenerationInfo::getMaxRegenerationTimers(), 0);
+
     m_aiInterface->Init(this);
     getThreatManager().initialize();
 }
@@ -783,26 +785,26 @@ void Unit::modMaxPower(PowerType type, int32_t value)
 
 float Unit::getPowerRegeneration(PowerType type) const
 {
-#if VERSION_STRING < WotLK
-    switch (type)
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
     {
-        case POWER_TYPE_MANA:
-#if VERSION_STRING == TBC
-            if (isPlayer())
-                return dynamic_cast<Player const*>(this)->getManaRegeneration();
-            else
-#endif
-                return m_manaRegeneration;
-        case POWER_TYPE_RAGE:
-            return m_rageRegeneration;
-        case POWER_TYPE_FOCUS:
-            return m_focusRegeneration;
-        case POWER_TYPE_ENERGY:
-            return m_energyRegeneration;
-        default:
-            return 0.0f;
+        switch (type)
+        {
+            case POWER_TYPE_MANA:
+                if (const auto* thisPlayer = ToPlayer(); WoW::isServerExpansion(WoW::Expansion::_TBC) && thisPlayer != nullptr)
+                    return thisPlayer->getManaRegeneration();
+                else
+                    return m_manaRegeneration;
+            case POWER_TYPE_RAGE:
+                return m_rageRegeneration;
+            case POWER_TYPE_FOCUS:
+                return m_focusRegeneration;
+            case POWER_TYPE_ENERGY:
+                return m_energyRegeneration;
+            default:
+                return 0.0f;
+        }
     }
-#else
+
     if (type == POWER_TYPE_HEALTH)
         return 0.0f;
 
@@ -814,43 +816,42 @@ float Unit::getPowerRegeneration(PowerType type) const
         case POWER_FIELD_INDEX_3:
         case POWER_FIELD_INDEX_4:
         case POWER_FIELD_INDEX_5:
-#if VERSION_STRING == WotLK
         case POWER_FIELD_INDEX_6:
         case POWER_FIELD_INDEX_7:
-#endif
             return getField<float>(UnitField::PowerRegenFlatModifier, powerIndex - 1);
         default:
             return 0.0f;
     }
-#endif
 }
 
 void Unit::setPowerRegeneration(PowerType type, float value)
 {
-#if VERSION_STRING < WotLK
-    switch (type)
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
     {
-        case POWER_TYPE_MANA:
-#if VERSION_STRING == TBC
-            if (isPlayer())
-                dynamic_cast<Player*>(this)->setManaRegeneration(value);
-            else
-#endif
-                m_manaRegeneration = value;
-            break;
-        case POWER_TYPE_RAGE:
-            m_rageRegeneration = value;
-            break;
-        case POWER_TYPE_FOCUS:
-            m_focusRegeneration = value;
-            break;
-        case POWER_TYPE_ENERGY:
-            m_energyRegeneration = value;
-            break;
-        default:
-            break;
+        switch (type)
+        {
+            case POWER_TYPE_MANA:
+                if (auto* thisPlayer = ToPlayer(); WoW::isServerExpansion(WoW::Expansion::_TBC) && thisPlayer != nullptr)
+                    thisPlayer->setManaRegeneration(value);
+                else
+                    m_manaRegeneration = value;
+                break;
+            case POWER_TYPE_RAGE:
+                m_rageRegeneration = value;
+                break;
+            case POWER_TYPE_FOCUS:
+                m_focusRegeneration = value;
+                break;
+            case POWER_TYPE_ENERGY:
+                m_energyRegeneration = value;
+                break;
+            default:
+                break;
+        }
+
+        return;
     }
-#else
+
     if (type == POWER_TYPE_HEALTH)
         return;
 
@@ -862,40 +863,37 @@ void Unit::setPowerRegeneration(PowerType type, float value)
         case POWER_FIELD_INDEX_3:
         case POWER_FIELD_INDEX_4:
         case POWER_FIELD_INDEX_5:
-#if VERSION_STRING == WotLK
         case POWER_FIELD_INDEX_6:
         case POWER_FIELD_INDEX_7:
-#endif
             setField<float>(UnitField::PowerRegenFlatModifier, value, powerIndex - 1);
             break;
         default:
             break;
     }
-#endif
 }
 
 float Unit::getPowerRegenerationWhileInterrupted(PowerType type) const
 {
-#if VERSION_STRING < WotLK
-    switch (type)
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
     {
-        case POWER_TYPE_MANA:
-#if VERSION_STRING == TBC
-            if (isPlayer())
-                return dynamic_cast<Player const*>(this)->getManaRegenerationWhileCasting();
-            else
-#endif
-                return m_manaRegenerationWhileCasting;
-        case POWER_TYPE_RAGE:
-            return m_rageRegenerationWhileCombat;
-        case POWER_TYPE_FOCUS:
-            return m_focusRegeneration;
-        case POWER_TYPE_ENERGY:
-            return m_energyRegeneration;
-        default:
-            return 0.0f;
+        switch (type)
+        {
+            case POWER_TYPE_MANA:
+                if (const auto* thisPlayer = ToPlayer(); WoW::isServerExpansion(WoW::Expansion::_TBC) && thisPlayer != nullptr)
+                    return thisPlayer->getManaRegenerationWhileCasting();
+                else
+                    return m_manaRegenerationWhileCasting;
+            case POWER_TYPE_RAGE:
+                return m_rageRegenerationWhileCombat;
+            case POWER_TYPE_FOCUS:
+                return m_focusRegeneration;
+            case POWER_TYPE_ENERGY:
+                return m_energyRegeneration;
+            default:
+                return 0.0f;
+        }
     }
-#else
+
     if (type == POWER_TYPE_HEALTH)
         return 0.0f;
 
@@ -907,43 +905,42 @@ float Unit::getPowerRegenerationWhileInterrupted(PowerType type) const
         case POWER_FIELD_INDEX_3:
         case POWER_FIELD_INDEX_4:
         case POWER_FIELD_INDEX_5:
-#if VERSION_STRING == WotLK
         case POWER_FIELD_INDEX_6:
         case POWER_FIELD_INDEX_7:
-#endif
             return getField<float>(UnitField::PowerRegenInterruptedFlatModifier, powerIndex - 1);
         default:
             return 0.0f;
     }
-#endif
 }
 
 void Unit::setPowerRegenerationWhileInterrupted(PowerType type, float value)
 {
-#if VERSION_STRING < WotLK
-    switch (type)
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
     {
-        case POWER_TYPE_MANA:
-#if VERSION_STRING == TBC
-            if (isPlayer())
-                dynamic_cast<Player*>(this)->setManaRegenerationWhileCasting(value);
-            else
-#endif
-                m_manaRegenerationWhileCasting = value;
-            break;
-        case POWER_TYPE_RAGE:
-            m_rageRegenerationWhileCombat = value;
-            break;
-        case POWER_TYPE_FOCUS:
-            m_focusRegeneration = value;
-            break;
-        case POWER_TYPE_ENERGY:
-            m_energyRegeneration = value;
-            break;
-        default:
-            break;
+        switch (type)
+        {
+            case POWER_TYPE_MANA:
+                if (auto* thisPlayer = ToPlayer(); WoW::isServerExpansion(WoW::Expansion::_TBC) && thisPlayer != nullptr)
+                    thisPlayer->setManaRegenerationWhileCasting(value);
+                else
+                    m_manaRegenerationWhileCasting = value;
+                break;
+            case POWER_TYPE_RAGE:
+                m_rageRegenerationWhileCombat = value;
+                break;
+            case POWER_TYPE_FOCUS:
+                m_focusRegeneration = value;
+                break;
+            case POWER_TYPE_ENERGY:
+                m_energyRegeneration = value;
+                break;
+            default:
+                break;
+        }
+
+        return;
     }
-#else
+
     if (type == POWER_TYPE_HEALTH)
         return;
 
@@ -955,16 +952,13 @@ void Unit::setPowerRegenerationWhileInterrupted(PowerType type, float value)
         case POWER_FIELD_INDEX_3:
         case POWER_FIELD_INDEX_4:
         case POWER_FIELD_INDEX_5:
-#if VERSION_STRING == WotLK
         case POWER_FIELD_INDEX_6:
         case POWER_FIELD_INDEX_7:
-#endif
             setField<float>(UnitField::PowerRegenInterruptedFlatModifier, value, powerIndex - 1);
             break;
         default:
             break;
     }
-#endif
 }
 
 uint32_t Unit::getLevel() const { return getField<uint32_t>(UnitField::Level); }
@@ -5992,18 +5986,18 @@ void Unit::regenerateHealthAndPowers(uint16_t timePassed)
         return;
 
     // Health
-    m_healthRegenerateTimer += timePassed;
-    if ((hasUnitStateFlag(UNIT_STATE_POLYMORPHED) && m_healthRegenerateTimer >= REGENERATION_INTERVAL_HEALTH_POLYMORPHED) ||
-        (!hasUnitStateFlag(UNIT_STATE_POLYMORPHED) && m_healthRegenerateTimer >= REGENERATION_INTERVAL_HEALTH))
+    m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_HEALTH] += timePassed;
+    if ((hasUnitStateFlag(UNIT_STATE_POLYMORPHED) && m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_HEALTH] >= REGENERATION_INTERVAL_HEALTH_POLYMORPHED) ||
+        (!hasUnitStateFlag(UNIT_STATE_POLYMORPHED) && m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_HEALTH] >= REGENERATION_INTERVAL_HEALTH))
     {
         if (isPlayer())
         {
             dynamic_cast<Player*>(this)->regenerateHealth(getCombatHandler().isInCombat());
-            m_healthRegenerateTimer = 0;
+            m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_HEALTH] = 0;
         }
         else
         {
-            m_healthRegenerateTimer = 0;
+            m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_HEALTH] = 0;
             if (isCreature() && getNpcFlags() & UNIT_NPC_FLAG_DISABLE_REGEN)
                 return;
 
@@ -6011,64 +6005,67 @@ void Unit::regenerateHealthAndPowers(uint16_t timePassed)
         }
     }
 
-#if VERSION_STRING < WotLK
-    // Mana and Energy
-    m_manaEnergyRegenerateTimer += timePassed;
-    if (isPlayer())
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
     {
-        if (m_manaEnergyRegenerateTimer >= REGENERATION_INTERVAL_MANA_ENERGY)
-        {
-            regeneratePower(POWER_TYPE_MANA, m_manaEnergyRegenerateTimer);
-            regeneratePower(POWER_TYPE_ENERGY, m_manaEnergyRegenerateTimer);
-            m_manaEnergyRegenerateTimer = 0;
-        }
-    }
-    else
-    {
-        if (m_manaEnergyRegenerateTimer >= CREATURE_REGENERATION_INTERVAL_MANA_ENERGY)
-        {
-            if (!(isCreature() && getNpcFlags() & UNIT_NPC_FLAG_DISABLE_PWREGEN))
-            {
-                regeneratePower(POWER_TYPE_MANA, m_manaEnergyRegenerateTimer);
-                regeneratePower(POWER_TYPE_ENERGY, m_manaEnergyRegenerateTimer);
-            }
-            m_manaEnergyRegenerateTimer = 0;
-        }
-    }
-
-    // Focus
-    m_focusRegenerateTimer += timePassed;
-    if (m_focusRegenerateTimer >= REGENERATION_INTERVAL_FOCUS)
-    {
-        regeneratePower(POWER_TYPE_FOCUS, m_focusRegenerateTimer);
-        m_focusRegenerateTimer = 0;
-    }
-#else
-    m_powerUpdatePacketTime += timePassed;
-    m_powerRegenerateTimer += timePassed;
-
-    // Creatures that are not owned by players do not need to be updated in real time
-    const auto updateInterval = getPlayerOwnerOrSelf() != nullptr
-        ? REGENERATION_INTERVAL_POWER
-        : REGENERATION_PACKET_UPDATE_INTERVAL;
-
-    // Since wotlk most powers regenerate in real time
-    if (m_powerRegenerateTimer >= updateInterval)
-    {
-        regeneratePower(POWER_TYPE_MANA, m_powerRegenerateTimer);
-        regeneratePower(POWER_TYPE_ENERGY, m_powerRegenerateTimer);
-        regeneratePower(POWER_TYPE_FOCUS, m_powerRegenerateTimer);
+        // Mana and Energy
+        m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_MANA_ENERGY] += timePassed;
         if (isPlayer())
         {
-            regeneratePower(POWER_TYPE_RAGE, m_powerRegenerateTimer);
-            regeneratePower(POWER_TYPE_RUNIC_POWER, m_powerRegenerateTimer);
+            if (m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_MANA_ENERGY] >= REGENERATION_INTERVAL_PRECATA_MANA_ENERGY)
+            {
+                regeneratePower(POWER_TYPE_MANA, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_MANA_ENERGY]);
+                regeneratePower(POWER_TYPE_ENERGY, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_MANA_ENERGY]);
+                m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_MANA_ENERGY] = 0;
+            }
+        }
+        else
+        {
+            if (m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_MANA_ENERGY] >= CREATURE_REGENERATION_INTERVAL_MANA_ENERGY)
+            {
+                if (!(isCreature() && getNpcFlags() & UNIT_NPC_FLAG_DISABLE_PWREGEN))
+                {
+                    regeneratePower(POWER_TYPE_MANA, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_MANA_ENERGY]);
+                    regeneratePower(POWER_TYPE_ENERGY, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_MANA_ENERGY]);
+                }
+                m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_MANA_ENERGY] = 0;
+            }
         }
 
-        m_powerRegenerateTimer = 0;
-        if (m_powerUpdatePacketTime >= REGENERATION_PACKET_UPDATE_INTERVAL)
-            m_powerUpdatePacketTime = 0;
+        // Focus
+        m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_FOCUS] += timePassed;
+        if (m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_FOCUS] >= REGENERATION_INTERVAL_PRECATA_FOCUS)
+        {
+            regeneratePower(POWER_TYPE_FOCUS, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_FOCUS]);
+            m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_FOCUS] = 0;
+        }
     }
-#endif
+    else // Wotlk+
+    {
+        m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_PACKET] += timePassed;
+        m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS] += timePassed;
+
+        // Creatures that are not owned by players do not need to be updated in real time
+        const auto updateInterval = getPlayerOwnerOrSelf() != nullptr
+            ? REGENERATION_INTERVAL_POWER
+            : REGENERATION_PACKET_UPDATE_INTERVAL;
+
+        // Since wotlk most powers regenerate in real time
+        if (m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS] >= updateInterval)
+        {
+            regeneratePower(POWER_TYPE_MANA, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS]);
+            regeneratePower(POWER_TYPE_ENERGY, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS]);
+            regeneratePower(POWER_TYPE_FOCUS, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS]);
+            if (isPlayer())
+            {
+                regeneratePower(POWER_TYPE_RAGE, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS]);
+                regeneratePower(POWER_TYPE_RUNIC_POWER, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS]);
+            }
+
+            m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS] = 0;
+            if (m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_PACKET] >= REGENERATION_PACKET_UPDATE_INTERVAL)
+                m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_PACKET] = 0;
+        }
+    }
 
     // Update player only resources
     if (isPlayer())
@@ -6077,10 +6074,8 @@ void Unit::regenerateHealthAndPowers(uint16_t timePassed)
 
 void Unit::regeneratePower(PowerType type, uint16_t timePassed)
 {
-#if VERSION_STRING >= Cata
-    if (getPowerIndexFromDBC(type) == TOTAL_PLAYER_POWER_TYPES)
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata) && getPowerIndexFromDBC(type) == TOTAL_PLAYER_POWER_TYPES)
         return;
-#endif
 
     if (isCreature())
     {
@@ -6111,10 +6106,10 @@ void Unit::regeneratePower(PowerType type, uint16_t timePassed)
                     amount = getPowerRegenerationWhileInterrupted(POWER_TYPE_MANA);
                 else
                     amount = getPowerRegeneration(POWER_TYPE_MANA);
-#if VERSION_STRING < WotLK
+
                 // Send update packet pre-wotlk
-                sendUpdatePacket = true;
-#endif
+                if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+                    sendUpdatePacket = true;
             }
             else
             {
@@ -6134,10 +6129,8 @@ void Unit::regeneratePower(PowerType type, uint16_t timePassed)
                 }
 
                 // Send update packet for creatures in all versions
-#if VERSION_STRING >= WotLK
                 // but not for player owned creatures after wotlk, they regen in real time
-                if (getPlayerOwner() == nullptr)
-#endif
+                if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) || getPlayerOwner() == nullptr)
                 {
                     sendUpdatePacket = true;
                 }
@@ -6148,9 +6141,7 @@ void Unit::regeneratePower(PowerType type, uint16_t timePassed)
             amount *= timePassed / 1000.0f;
         } break;
         case POWER_TYPE_RAGE:
-#if VERSION_STRING >= WotLK
         case POWER_TYPE_RUNIC_POWER:
-#endif
         {
             if (getCombatHandler().isInCombat())
             {
@@ -6165,23 +6156,26 @@ void Unit::regeneratePower(PowerType type, uint16_t timePassed)
 
             // Convert it to correct amount for expansion (wotlk 100ms, pre wotlk 3000ms)
             amount *= timePassed / 1000.0f;
-#if VERSION_STRING < WotLK
-            sendUpdatePacket = true;
-#endif
+            if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+                sendUpdatePacket = true;
         } break;
         case POWER_TYPE_FOCUS:
         {
-#if VERSION_STRING < WotLK
-            // 24 focus per 4 seconds or 6 focus per 1 second according to WoWWiki
-            amount = 6.0f;
-            sendUpdatePacket = true;
-#else
-            // Focus regens 1 point per 200ms or 5 point per 1 second as of 3.0.2
-            amount = 5.0f;
-            // Do not send for players or player owned creatures after wotlk, they regen in real time
-            if (getPlayerOwnerOrSelf() == nullptr)
+            if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+            {
+                // 24 focus per 4 seconds or 6 focus per 1 second according to WoWWiki
+                amount = 6.0f;
                 sendUpdatePacket = true;
-#endif
+            }
+            else
+            {
+                // Focus regens 1 point per 200ms or 5 point per 1 second as of 3.0.2
+                amount = 5.0f;
+                // Do not send for players or player owned creatures after wotlk, they regen in real time
+                if (getPlayerOwnerOrSelf() == nullptr)
+                    sendUpdatePacket = true;
+            }
+
             amount += getPowerRegeneration(type);
             // Convert it to correct amount for expansion (wotlk 100ms, pre wotlk 4000ms)
             amount *= timePassed / 1000.0f;
@@ -6193,18 +6187,13 @@ void Unit::regeneratePower(PowerType type, uint16_t timePassed)
             amount += getPowerRegeneration(type);
 
             // Send update packet for creatures in all versions
-#if VERSION_STRING >= WotLK
             // but not for players or player owned creatures after wotlk, they regen in real time
-            if (getPlayerOwnerOrSelf() == nullptr)
-#endif
-            {
+            if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) || getPlayerOwnerOrSelf() == nullptr)
                 sendUpdatePacket = true;
-            }
 
             // Convert it to correct amount for expansion / unit (i.e in wotlk 100ms for players and 2000ms for creatures)
             amount *= timePassed / 1000.0f;
         } break;
-#if VERSION_STRING >= Cata
         case POWER_TYPE_HOLY_POWER:
         {
             if (getCombatHandler().isInCombat())
@@ -6212,7 +6201,6 @@ void Unit::regeneratePower(PowerType type, uint16_t timePassed)
 
             amount = -1.0f;
         } break;
-#endif
         default:
             return;
     }
@@ -6266,12 +6254,16 @@ void Unit::regeneratePower(PowerType type, uint16_t timePassed)
         }
     }
 
-#if VERSION_STRING < WotLK
-    setPower(type, powerResult, sendUpdatePacket);
-#else
-    const auto updateObject = sendUpdatePacket || m_powerUpdatePacketTime >= REGENERATION_PACKET_UPDATE_INTERVAL || powerResult == maxPower || powerResult == 0;
-    setPower(type, powerResult, sendUpdatePacket, !updateObject);
-#endif
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+    {
+        setPower(type, powerResult, sendUpdatePacket);
+    }
+    else
+    {
+        const auto updateObject = sendUpdatePacket || m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_PACKET] >= REGENERATION_PACKET_UPDATE_INTERVAL
+            || powerResult == maxPower || powerResult == 0;
+        setPower(type, powerResult, sendUpdatePacket, !updateObject);
+    }
 }
 
 void Unit::interruptHealthRegeneration(uint32_t timeInMS)
@@ -6281,7 +6273,7 @@ void Unit::interruptHealthRegeneration(uint32_t timeInMS)
 
 bool Unit::isHealthRegenerationInterrupted() const
 {
-    return m_healthRegenerateTimer != 0;
+    return m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_HEALTH] != 0;
 }
 
 void Unit::interruptPowerRegeneration(uint32_t timeInMS)
@@ -6320,11 +6312,9 @@ void Unit::energize(Unit* target, uint32_t spellId, uint32_t amount, PowerType t
     // Send either SMSG_SPELLENERGIZELOG or SMSG_POWER_UPDATE packet, not both
     target->setPower(type, target->getPower(type) + amount, !sendPacket);
 
-#if VERSION_STRING >= Cata
     // Reset Holy Power timer back to 10 seconds
-    if (isPlayer() && type == POWER_TYPE_HOLY_POWER)
-        dynamic_cast<Player*>(this)->resetHolyPowerTimer();
-#endif
+    if (auto* thisPlayer = ToPlayer(); thisPlayer != nullptr && type == POWER_TYPE_HOLY_POWER)
+        thisPlayer->resetHolyPowerTimer();
 }
 
 void Unit::sendSpellEnergizeLog(Unit* target, uint32_t spellId, uint32_t amount, PowerType type)
@@ -6363,23 +6353,26 @@ uint8_t Unit::getPowerPct(PowerType powerType) const
     return static_cast<uint8_t>(getPower(powerType) * 100 / getMaxPower(powerType));
 }
 
-void Unit::sendPowerUpdate([[maybe_unused]] bool self)
+void Unit::sendPowerUpdate(bool self)
 {
-#if VERSION_STRING >= WotLK
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return;
+
     // Save current power so the same amount is sent to player and everyone else
     const auto powerAmount = getPower(getPowerType());
 
     SmsgPowerUpdate sendPacket(GetNewGUID(), static_cast<uint8_t>(getPowerType()), powerAmount);
     PacketBroadcast::sendToSet(*this, sendPacket, self);
-#endif
 }
 
 uint8_t Unit::getPowerIndexFromDBC(PowerType type) const
 {
-#if VERSION_STRING <= WotLK
-    // Prior to Cataclysm power type equals index
-    return static_cast<uint8_t>(type + 1);
-#else
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+    {
+        // Prior to Cataclysm power type equals index
+        return static_cast<uint8_t>(type + 1);
+    }
+
     if (!isPlayer())
     {
         // For creatures return first index
@@ -6388,48 +6381,50 @@ uint8_t Unit::getPowerIndexFromDBC(PowerType type) const
     }
 
     return getPowerIndexByClass(getClass(), static_cast<uint8_t>(type));
-#endif
 }
 
-void Unit::_regeneratePowersAtRegenUpdate([[maybe_unused]]PowerType type)
+void Unit::_regeneratePowersAtRegenUpdate(PowerType type)
 {
     // Before power regeneration is updated there must be a regeneration update with old values
-#if VERSION_STRING < WotLK
-    switch (type)
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
     {
-        case POWER_TYPE_MANA:
-        case POWER_TYPE_ENERGY:
-            // Mana and energy are linked together with same timer
-            regeneratePower(POWER_TYPE_MANA, m_manaEnergyRegenerateTimer);
-            regeneratePower(POWER_TYPE_ENERGY, m_manaEnergyRegenerateTimer);
-            m_manaEnergyRegenerateTimer = 0;
-            break;
-        case POWER_TYPE_RAGE:
-            regeneratePower(POWER_TYPE_RAGE, m_rageRegenerateTimer);
-            m_rageRegenerateTimer = 0;
-            break;
-        case POWER_TYPE_FOCUS:
-            regeneratePower(POWER_TYPE_FOCUS, m_focusRegenerateTimer);
-            m_focusRegenerateTimer = 0;
-            break;
-        default:
-            break;
-    }
-#else
-    // In wotlk all powers are on same timer so must update all
-    regeneratePower(POWER_TYPE_MANA, m_powerRegenerateTimer);
-    regeneratePower(POWER_TYPE_ENERGY, m_powerRegenerateTimer);
-    regeneratePower(POWER_TYPE_FOCUS, m_powerRegenerateTimer);
-    if (isPlayer())
-    {
-        regeneratePower(POWER_TYPE_RAGE, m_powerRegenerateTimer);
-        regeneratePower(POWER_TYPE_RUNIC_POWER, m_powerRegenerateTimer);
+        switch (type)
+        {
+            case POWER_TYPE_MANA:
+            case POWER_TYPE_ENERGY:
+                // Mana and energy are linked together with same timer
+                regeneratePower(POWER_TYPE_MANA, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_MANA_ENERGY]);
+                regeneratePower(POWER_TYPE_ENERGY, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_MANA_ENERGY]);
+                m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_MANA_ENERGY] = 0;
+                break;
+            case POWER_TYPE_RAGE:
+                regeneratePower(POWER_TYPE_RAGE, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_RAGE]);
+                m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_RAGE] = 0;
+                break;
+            case POWER_TYPE_FOCUS:
+                regeneratePower(POWER_TYPE_FOCUS, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_FOCUS]);
+                m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_FOCUS] = 0;
+                break;
+            default:
+                break;
+        }
+
+        return;
     }
 
-    m_powerRegenerateTimer = 0;
-    if (m_powerUpdatePacketTime >= REGENERATION_PACKET_UPDATE_INTERVAL)
-        m_powerUpdatePacketTime = 0;
-#endif
+    // Since wotlk all powers are on same timer so must update all
+    regeneratePower(POWER_TYPE_MANA, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS]);
+    regeneratePower(POWER_TYPE_ENERGY, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS]);
+    regeneratePower(POWER_TYPE_FOCUS, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS]);
+    if (isPlayer())
+    {
+        regeneratePower(POWER_TYPE_RAGE, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS]);
+        regeneratePower(POWER_TYPE_RUNIC_POWER, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS]);
+    }
+
+    m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_POWERS] = 0;
+    if (m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_PACKET] >= REGENERATION_PACKET_UPDATE_INTERVAL)
+        m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_PACKET] = 0;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////

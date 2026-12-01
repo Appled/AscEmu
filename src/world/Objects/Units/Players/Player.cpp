@@ -3855,19 +3855,19 @@ void Player::setInitialPlayerData()
 
 void Player::regeneratePlayerPowers(uint16_t diff)
 {
-#if VERSION_STRING < WotLK
-    // Rage
-    m_rageRegenerateTimer += diff;
-    if (m_rageRegenerateTimer >= REGENERATION_INTERVAL_RAGE)
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
     {
-        regeneratePower(POWER_TYPE_RAGE, m_rageRegenerateTimer);
-        m_rageRegenerateTimer = 0;
+        // Rage
+        m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_RAGE] += diff;
+        if (m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_RAGE] >= REGENERATION_INTERVAL_PRECATA_RAGE)
+        {
+            regeneratePower(POWER_TYPE_RAGE, m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_RAGE]);
+            m_regenerationTimers[RegenerationInfo::REGENERATION_INDEX_RAGE] = 0;
+        }
     }
-#endif
 
-#if VERSION_STRING >= Cata
     // Holy Power
-    if (isClassPaladin())
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata) && isClassPaladin())
     {
         m_holyPowerRegenerateTimer += diff;
         if (m_holyPowerRegenerateTimer >= REGENERATION_INTERVAL_HOLY_POWER)
@@ -3876,7 +3876,6 @@ void Player::regeneratePlayerPowers(uint16_t diff)
             m_holyPowerRegenerateTimer = 0;
         }
     }
-#endif
 
     // Food/Drink visual effect
     // Confirmed from sniffs that the timer keeps going on even when there is no food/drink aura
@@ -3909,12 +3908,10 @@ void Player::regeneratePlayerPowers(uint16_t diff)
     }
 }
 
-#if VERSION_STRING >= Cata
 void Player::resetHolyPowerTimer()
 {
     m_holyPowerRegenerateTimer = 0;
 }
-#endif
 
 //////////////////////////////////////////////////////////////////////////////////////////
 // Database stuff

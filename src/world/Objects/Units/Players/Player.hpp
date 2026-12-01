@@ -817,24 +817,18 @@ public:
 
     // Not same as Unit::regeneratePowers
     void regeneratePlayerPowers(uint16_t diff);
-#if VERSION_STRING >= Cata
     void resetHolyPowerTimer();
-#endif
 
     // PlayerStats.cpp
     void updateManaRegeneration(bool initialUpdate = false);
     void updateRageRegeneration(bool initialUpdate = false);
-#if VERSION_STRING >= WotLK
     void updateRunicPowerRegeneration(bool initialUpdate = false);
-#endif
     // Returns health regen value per 2 sec
     float_t calculateHealthRegenerationValue(bool inCombat) const;
 
 private:
     // Regenerate timers
-#if VERSION_STRING >= Cata
     uint16_t m_holyPowerRegenerateTimer = 0;
-#endif
 
     // This timer ticks even if the player is not eating or drinking
     uint16_t m_foodDrinkSpellVisualTimer = 5000;

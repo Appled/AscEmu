@@ -176,7 +176,6 @@ void Player::updateRageRegeneration([[maybe_unused]]bool initialUpdate/* = false
     setPowerRegenerationWhileInterrupted(POWER_TYPE_RAGE, inCombat);
 }
 
-#if VERSION_STRING >= WotLK
 void Player::updateRunicPowerRegeneration(bool initialUpdate/* = false*/)
 {
     // Patch 2.2.0: "Any effect which triggers a change in your rate of power regeneration (Mana, Rage, Energy, Focus)
@@ -196,7 +195,6 @@ void Player::updateRunicPowerRegeneration(bool initialUpdate/* = false*/)
     setPowerRegeneration(POWER_TYPE_RUNIC_POWER, 0.0f);
     setPowerRegenerationWhileInterrupted(POWER_TYPE_RUNIC_POWER, inCombat);
 }
-#endif
 
 float_t Player::calculateHealthRegenerationValue(bool inCombat) const
 {

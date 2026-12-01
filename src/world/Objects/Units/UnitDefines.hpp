@@ -99,25 +99,42 @@ enum HealthAndPowerIntervals : uint16_t
     REGENERATION_INTERVAL_HEALTH                = 2000,
     REGENERATION_INTERVAL_HEALTH_POLYMORPHED    = 1000, // while polymorphed health is regenerated faster
 
-#if VERSION_STRING < WotLK
-    REGENERATION_INTERVAL_MANA_ENERGY           = 2000,
-    REGENERATION_INTERVAL_RAGE                  = 3000,
-    REGENERATION_INTERVAL_FOCUS                 = 4000,
-#else
+    REGENERATION_INTERVAL_PRECATA_MANA_ENERGY   = 2000,
+    REGENERATION_INTERVAL_PRECATA_RAGE          = 3000,
+    REGENERATION_INTERVAL_PRECATA_FOCUS         = 4000,
+
     REGENERATION_INTERVAL_POWER                 = 100,
     REGENERATION_PACKET_UPDATE_INTERVAL         = 2000,
-#endif
 
-#if VERSION_STRING >= Cata
     REGENERATION_INTERVAL_HOLY_POWER            = 10000,
-#endif
 
     // Creature timers
-#if VERSION_STRING < WotLK
     //\ todo: this actually is 4000 in retail classic, maybe same for tbc, but needs more research
     CREATURE_REGENERATION_INTERVAL_MANA_ENERGY  = 2000
-#endif
 };
+
+namespace RegenerationInfo
+{
+    enum RegenerationIndex : uint8_t
+    {
+        REGENERATION_INDEX_HEALTH               = 0, // All versions
+        REGENERATION_INDEX_MANA_ENERGY          = 1, // Classic - TBC
+        REGENERATION_INDEX_POWERS               = 1, // Wotlk+
+        REGENERATION_INDEX_RAGE                 = 2, // Classic - TBC
+        REGENERATION_INDEX_PACKET               = 2, // Wotlk+
+        REGENERATION_INDEX_FOCUS                = 3, // Classic - TBC
+    };
+
+    inline uint8_t getMaxRegenerationTimers() noexcept
+    {
+        // Pre wotlk: Health, mana/energy, rage, focus
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+            return 4;
+
+        // Wotlk+: Health, powers, packet
+        return 3;
+    }
+}
 
 enum UnitBatchTimers : uint16_t
 {

@@ -986,12 +986,7 @@ private:
     float_t m_powerFractions[TOTAL_PLAYER_POWER_TYPES] = {0};
 
 protected:
-    uint16_t m_healthRegenerateTimer = 0;
-#if VERSION_STRING < WotLK
-    // Mana and Energy
-    uint16_t m_manaEnergyRegenerateTimer = 0;
-    uint16_t m_rageRegenerateTimer = 0;
-    uint16_t m_focusRegenerateTimer = 0;
+    std::vector<uint16_t> m_regenerationTimers;
 
     // Classic and TBC dont have these in unitdata
     float_t m_manaRegeneration = 0.0f;
@@ -1000,10 +995,7 @@ protected:
     float_t m_rageRegenerationWhileCombat = 0.0f;
     float_t m_focusRegeneration = 0.0f;
     float_t m_energyRegeneration = 0.0f;
-#else
-    uint16_t m_powerRegenerateTimer = 0;
-    uint16_t m_powerUpdatePacketTime = 0;
-#endif
+
     void _regeneratePowersAtRegenUpdate(PowerType type);
 
 public:
