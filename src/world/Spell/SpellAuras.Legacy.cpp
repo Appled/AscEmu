@@ -1176,7 +1176,7 @@ void Aura::SpellAuraReflectSpells(AuraEffectModifier* aurEff, bool apply)
 
 void Aura::SpellAuraModStat(AuraEffectModifier* aurEff, bool apply)
 {
-    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         return;
 
     int32_t stat = aurEff->getEffectMiscValue();
@@ -1793,7 +1793,7 @@ void Aura::SpellAuraTrackResources(AuraEffectModifier* aurEff, bool apply)
 
 void Aura::SpellAuraModParryPerc(AuraEffectModifier* aurEff, bool apply)
 {
-    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         return;
 
     //if (m_target->getObjectTypeId() == TYPEID_PLAYER)
@@ -1821,7 +1821,7 @@ void Aura::SpellAuraModParryPerc(AuraEffectModifier* aurEff, bool apply)
 
 void Aura::SpellAuraModDodgePerc(AuraEffectModifier* aurEff, bool apply)
 {
-    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         return;
 
     // if (m_target->getObjectTypeId() == TYPEID_PLAYER)
@@ -1872,7 +1872,7 @@ void Aura::SpellAuraModBlockPerc(AuraEffectModifier* aurEff, bool apply)
 
 void Aura::SpellAuraModCritPerc(AuraEffectModifier* aurEff, bool apply)
 {
-    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         return;
 
     if (p_target != nullptr)
@@ -2504,7 +2504,7 @@ void Aura::SpellAuraModDamagePercDone(AuraEffectModifier* aurEff, bool apply)
 
 void Aura::SpellAuraModPercStat(AuraEffectModifier* aurEff, bool apply)
 {
-    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         return;
 
     int32_t val;
@@ -3406,7 +3406,7 @@ void Aura::SpellAuraModManaRegInterrupt(AuraEffectModifier* aurEff, bool apply)
 
 void Aura::SpellAuraModTotalStatPerc(AuraEffectModifier* aurEff, bool apply)
 {
-    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         return;
 
     int32_t val;
@@ -3972,7 +3972,7 @@ void Aura::SpellAuraModSpellDamageByAP(AuraEffectModifier* aurEff, bool apply)
 
 void Aura::SpellAuraIncreaseHealingByAttribute(AuraEffectModifier* aurEff, bool apply)
 {
-    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         return;
 
     int32_t val = aurEff->getEffectDamage();
@@ -4017,7 +4017,7 @@ void Aura::SpellAuraIncreaseHealingByAttribute(AuraEffectModifier* aurEff, bool 
 
 void Aura::SpellAuraModHealingByAP(AuraEffectModifier* aurEff, bool apply)
 {
-    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         return;
 
     int32_t val;
@@ -4059,7 +4059,7 @@ void Aura::SpellAuraModHealingByAP(AuraEffectModifier* aurEff, bool apply)
 
 void Aura::SpellAuraModHealingDone(AuraEffectModifier* aurEff, bool apply)
 {
-    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         return;
 
     int32_t val;
@@ -4579,7 +4579,7 @@ void Aura::SpellAuraRegenManaStatPCT(AuraEffectModifier* aurEff, bool apply)
 
 void Aura::SpellAuraSpellHealingStatPCT(AuraEffectModifier* aurEff, bool apply)
 {
-    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         return;
 
     if (!m_target->isPlayer())

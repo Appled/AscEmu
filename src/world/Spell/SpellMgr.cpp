@@ -2145,7 +2145,7 @@ void SpellMgr::setSpellCoefficient(SpellInfo* sp)
     };
 
     // Classic has 100% spell coefficient cap
-    const uint16_t spellMaxCastTime = WoW::isServerExpansion(WoW::Expansion::_Classic) ?
+    const uint16_t spellMaxCastTime = WoW::isServerExpansion(WoW::Expansion::_Vanilla) ?
         3500 :
         7000;
 
@@ -2178,7 +2178,7 @@ void SpellMgr::setSpellCoefficient(SpellInfo* sp)
         {
             auto spellDuration = baseDuration;
             // Classic has 100% spell coefficient cap
-            if (WoW::isServerExpansion(WoW::Expansion::_Classic) && spellDuration > 3500)
+            if (WoW::isServerExpansion(WoW::Expansion::_Vanilla) && spellDuration > 3500)
                 spellDuration = 3500;
 
             coefficient = spellDuration / 3500;
@@ -2191,7 +2191,7 @@ void SpellMgr::setSpellCoefficient(SpellInfo* sp)
         {
             auto spellDuration = baseDuration;
             // Classic has 100% spell coefficient cap
-            if (WoW::isServerExpansion(WoW::Expansion::_Classic) && spellDuration > 15000)
+            if (WoW::isServerExpansion(WoW::Expansion::_Vanilla) && spellDuration > 15000)
                 spellDuration = 15000;
 
             const auto castTime = spellCastTime / 3500;
@@ -2206,7 +2206,7 @@ void SpellMgr::setSpellCoefficient(SpellInfo* sp)
         {
             auto spellDuration = baseDuration;
             // Classic has 100% spell coefficient cap
-            if (WoW::isServerExpansion(WoW::Expansion::_Classic) && spellDuration > 15000)
+            if (WoW::isServerExpansion(WoW::Expansion::_Vanilla) && spellDuration > 15000)
                 spellDuration = 15000;
 
             const auto castTime = spellCastTime / 3500;
@@ -2227,7 +2227,7 @@ void SpellMgr::setSpellCoefficient(SpellInfo* sp)
         {
             auto spellDuration = baseDuration;
             // Classic has 100% spell coefficient cap
-            if (WoW::isServerExpansion(WoW::Expansion::_Classic) && spellDuration > 15000)
+            if (WoW::isServerExpansion(WoW::Expansion::_Vanilla) && spellDuration > 15000)
                 spellDuration = 15000;
 
             coefficient = spellDuration / 15000;
@@ -2240,7 +2240,7 @@ void SpellMgr::setSpellCoefficient(SpellInfo* sp)
         }
 
         // Spells with additional effects receive 5% penalty
-        if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         {
             if (hasAdditionalEffects(sp))
                 coefficient *= 0.95f;

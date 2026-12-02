@@ -59,7 +59,7 @@ namespace AscEmu::Packets
                 packet << stablePet.name;
                 // Seems to be some kind of flag; 1 for active pet, 2 or 3 for stabled pet. Any other value breaks the stable window.
                 // TODO: verify values for cata
-                packet << uint8_t(slot < PET_SLOT_MAX_ACTIVE_SLOT ? 1 : 2);
+                packet << uint8_t(slot < PetSlots::getMaxActiveSlot() ? 1 : 2);
             }
 
             return true;

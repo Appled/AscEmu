@@ -257,7 +257,7 @@ bool SpellInfo::isHealingEffect(uint8_t effIndex) const
             getEffect(effIndex) == SPELL_EFFECT_HEAL_MECHANICAL)
             return true;
 
-        if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+        if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         {
             // In classic these spells have SPELL_EFFECT_SCRIPT_EFFECT instead of heal effect
             switch (Id)

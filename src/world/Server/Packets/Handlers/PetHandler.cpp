@@ -255,7 +255,7 @@ void WorldSession::handleStablePet(WorldPacket& /*recvPacket*/)
     {
         for (const auto& [slot, id] : _player->getPetCachedSlotMap())
         {
-            if (slot >= PET_SLOT_MAX_ACTIVE_SLOT)
+            if (slot >= PetSlots::getMaxActiveSlot())
                 break;
 
             const auto petCache = _player->getPetCache(id);
@@ -296,7 +296,7 @@ static void performStableSlotSwap(Player* player, uint8_t petNumber)
     std::optional<uint8_t> currentPetSlot = std::nullopt;
     for (const auto& [slot, petId] : player->getPetCachedSlotMap())
     {
-        if (slot >= PET_SLOT_MAX_ACTIVE_SLOT)
+        if (slot >= PetSlots::getMaxActiveSlot())
             break;
 
         // Get current pet's slot or first active pet's slot
@@ -354,9 +354,9 @@ void WorldSession::handleUnstablePet(WorldPacket& recvPacket)
 
         // If pet is taken from first stable slot, client automatically shifts next pet in stables to this first slot
         // Pre-cata pet slots do not actually exist but we must update our serverside pet slots
-        for (uint8_t i = PET_SLOT_FIRST_STABLE_SLOT; i < PET_SLOT_LAST_STABLE_SLOT; ++i)
+        for (uint8_t i = PetSlots::FirstStableSlot; i < PetSlots::getLastStableSlot(); ++i)
         {
-            if (_player->getStableSlotCount() <= (i - PET_SLOT_FIRST_STABLE_SLOT))
+            if (_player->getStableSlotCount() <= (i - PetSlots::FirstStableSlot))
                 break;
 
             if (!_player->hasPetInSlot(i))
@@ -397,12 +397,10 @@ void WorldSession::handleBuyStableSlot(WorldPacket& /*recvPacket*/)
 {
     uint32_t stable_cost = 0;
 
-#if VERSION_STRING < Cata
     const auto stableSlotPrices = sStableSlotPricesStore.lookupEntry(_player->getStableSlotCount() + 1);
 
     if (stableSlotPrices != nullptr)
         stable_cost = stableSlotPrices->price;
-#endif
 
     if (!_player->hasEnoughCoinage(stable_cost))
     {
@@ -488,11 +486,10 @@ void WorldSession::handlePetRename(WorldPacket& recvPacket)
     pet->rename(newName);
 
     pet->setSheathType(SHEATH_STATE_MELEE);
-#if VERSION_STRING == Classic
-    pet->removeUnitFlags(UNIT_FLAG_PET_CAN_BE_RENAMED);
-#else
-    pet->removePetFlags(PET_FLAG_CAN_BE_RENAMED);
-#endif
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+        pet->removeUnitFlags(UNIT_FLAG_PET_CAN_BE_RENAMED);
+    else
+        pet->removePetFlags(PET_FLAG_CAN_BE_RENAMED);
 
     if (pet->getPlayerOwner() != nullptr)
     {
@@ -532,21 +529,20 @@ void WorldSession::handlePetUnlearn(WorldPacket& recvPacket)
     if (pet == nullptr || pet->getGuid() != srlPacket.guid.getRawGuid())
         return;
 
-#if VERSION_STRING < Mop
-    const uint32_t untrainCost = pet->getUntrainCost();
-    if (!_player->hasEnoughCoinage(untrainCost))
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop))
     {
-        sendBuyFailed(_player->getGuid(), 0, 2);
-        return;
+        const uint32_t untrainCost = pet->getUntrainCost();
+        if (!_player->hasEnoughCoinage(untrainCost))
+        {
+            sendBuyFailed(_player->getGuid(), 0, 2);
+            return;
+        }
+        _player->modCoinage(-static_cast<int32_t>(untrainCost));
     }
-    _player->modCoinage(-static_cast<int32_t>(untrainCost));
-#endif
 
     pet->WipeTalents();
-#if VERSION_STRING == WotLK || VERSION_STRING == Cata
     pet->setPetTalentPoints(pet->getTotalTalentPoints());
     pet->SendTalentsToOwner();
-#endif
 }
 
 void WorldSession::handlePetSpellAutocast(WorldPacket& recvPacket)
@@ -584,16 +580,17 @@ void WorldSession::handlePetCancelAura(WorldPacket& recvPacket)
         creature->removeAllAurasById(srlPacket.spellId);
 }
 
-void WorldSession::handlePetLearnTalent([[maybe_unused]] WorldPacket& recvPacket)
+void WorldSession::handlePetLearnTalent(WorldPacket& recvPacket)
 {
-#if VERSION_STRING < Cata
-#if VERSION_STRING > TBC
     CmsgPetLearnTalent srlPacket;
     if (!parsePacket(recvPacket, srlPacket))
         return;
 
     const auto pet = _player->getPet();
     if (pet == nullptr)
+        return;
+
+    if (srlPacket.guid != pet->getGuid())
         return;
 
     if (pet->getPetTalentPoints() < 1)
@@ -636,69 +633,10 @@ void WorldSession::handlePetLearnTalent([[maybe_unused]] WorldPacket& recvPacket
     }
 
     pet->SendTalentsToOwner();
-
-#endif
-#else
-
-#if VERSION_STRING < Mop
-    CmsgPetLearnTalent srlPacket;
-    if (!parsePacket(recvPacket, srlPacket))
-        return;
-
-    const auto pet = _player->getPet();
-    if (pet == nullptr)
-        return;
-
-    if (srlPacket.guid != pet->getGuid())
-        return;
-
-    if (pet->getPetTalentPoints() < 1)
-        return;
-
-    const auto talentEntry = sTalentStore.lookupEntry(srlPacket.talentId);
-    if (talentEntry == nullptr)
-        return;
-
-    if (talentEntry->dependsOn > 0)
-    {
-        WDB::Structures::TalentEntry const* depends_talent = sTalentStore.lookupEntry(talentEntry->dependsOn);
-        if (depends_talent == nullptr)
-            return;
-
-        bool req_ok = false;
-        for (unsigned int i : depends_talent->rankId)
-        {
-            if (i != 0)
-            {
-                if (pet->hasSpell(i))
-                {
-                    req_ok = true;
-                    break;
-                }
-            }
-        }
-        if (!req_ok)
-            return;
-    }
-
-    if (pet->getSpentTalentPoints() < (talentEntry->row * 3))
-        return;
-
-    const auto spellInfo = sSpellMgr.getSpellInfo(talentEntry->rankId[srlPacket.talentCol]);
-    if (spellInfo != nullptr)
-    {
-        pet->addSpell(spellInfo);
-        pet->setPetTalentPoints(pet->getPetTalentPoints() - 1);
-    }
-
-    pet->SendTalentsToOwner();
-#endif
-#endif
 }
 
-void WorldSession::handleDismissCritter([[maybe_unused]] WorldPacket& recvPacket)
+void WorldSession::handleDismissCritter(WorldPacket& recvPacket)
 {
-#if VERSION_STRING > TBC
     CmsgDismissCritter srlPacket;
     if (!parsePacket(recvPacket, srlPacket))
         return;
@@ -720,5 +658,4 @@ void WorldSession::handleDismissCritter([[maybe_unused]] WorldPacket& recvPacket
         unit->destroy();
 
     _player->setCritterGuid(0);
-#endif
 }

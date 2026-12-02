@@ -59,10 +59,7 @@
 #include "Spell/Definitions/SpellEffects.hpp"
 #include "Storage/WDB/WDBStructures.hpp"
 #include "Utilities/Random.hpp"
-
-#if VERSION_STRING < Cata
 #include "Server/World.h"
-#endif
 
 #include <algorithm>
 #include <ranges>
@@ -89,7 +86,9 @@ void Pet::Update(unsigned long time_passed)
 {
     Summon::Update(time_passed);
 
-#if VERSION_STRING < Cata
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+        return;
+
     // Update happiness
     if (isAlive() && m_petType == PET_TYPE_HUNTER)
     {
@@ -113,7 +112,6 @@ void Pet::Update(unsigned long time_passed)
                 m_happinessTimer -= static_cast<uint16_t>(time_passed);
         }
     }
-#endif
 }
 
 void Pet::PrepareForRemove()
@@ -322,10 +320,8 @@ bool Pet::loadFromDB(Player* owner, PetCache const* petCache)
     m_petId = petCache->number;
     m_petName.assign(petCache->name);
 
-#if VERSION_STRING < Mop
     m_talentResetTime = petCache->reset_time;
     m_talentResetCost = petCache->reset_cost;
-#endif
 
     // _preparePetForPush will validate level
     setLevel(petCache->level);
@@ -375,32 +371,21 @@ void Pet::updatePetInfo(bool setPetOffline) const
     }
 
     petCache->actionbar = ss.str();
-#if VERSION_STRING < Mop
     petCache->reset_cost = m_talentResetCost;
     petCache->reset_time = m_talentResetTime;
-#else
-    petCache->reset_cost = 0;
-    petCache->reset_time = 0;
-#endif
-#if VERSION_STRING == WotLK || VERSION_STRING == Cata
-    petCache->talentpoints = getPetTalentPoints();
-#else
-    petCache->talentpoints = 0;
-#endif
+    petCache->talentpoints = WoW::isServerExpansionBetween(WoW::Expansion::_WotLK, WoW::Expansion::_Cata) ?
+        getPetTalentPoints() :
+        0;
     petCache->petstate = getAIInterface()->getReactState();
     petCache->alive = isAlive();
     petCache->current_power = getPower(getPowerType());
     petCache->current_hp = getHealth();
-#if VERSION_STRING < Cata
-    petCache->current_happiness = getPower(POWER_TYPE_HAPPINESS);
-#else
-    petCache->current_happiness = 0;
-#endif
-#if VERSION_STRING == Classic
-    petCache->renamable = hasUnitFlags(UNIT_FLAG_PET_CAN_BE_RENAMED);
-#else
-    petCache->renamable = getPetFlags() & PET_FLAG_CAN_BE_RENAMED ? true : false;
-#endif
+    petCache->current_happiness = !WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata) ?
+        getPower(POWER_TYPE_HAPPINESS) :
+        0;
+    petCache->renamable = WoW::isServerExpansion(WoW::Expansion::_Vanilla) ?
+        hasUnitFlags(UNIT_FLAG_PET_CAN_BE_RENAMED) :
+        getPetFlags() & PET_FLAG_CAN_BE_RENAMED ? true : false;
 }
 
 void Pet::abandonPet()
@@ -524,14 +509,12 @@ void Pet::giveXp(uint32_t xp)
     if (levelUp)
     {
         setLevel(petLevel);
-#if VERSION_STRING == WotLK || VERSION_STRING == Cata
-        setPetTalentPoints(getTotalTalentPoints() - getSpentTalentPoints());
-#endif
+        if (WoW::isServerExpansionBetween(WoW::Expansion::_WotLK, WoW::Expansion::_Cata))
+            setPetTalentPoints(getTotalTalentPoints() - getSpentTalentPoints());
+
         applyStatsForLevel();
         updateSpellList();
-#if VERSION_STRING == WotLK || VERSION_STRING == Cata
         SendTalentsToOwner();
-#endif
     }
 
     setPetExperience(newXP);
@@ -549,13 +532,16 @@ bool Pet::canGainXp() const
 uint32_t Pet::getNextLevelXp(uint32_t level) const
 {
     const auto nextLevelXP = sMySQLStore.getPlayerXPForLevel(level);
-#if VERSION_STRING < WotLK
-    // Pets need only 25% of XP to level up compared to players
-    return static_cast<uint32_t>(std::round(nextLevelXP * 0.25f));
-#else
-    // Pets need only 5% of XP to level up compared to players
-    return static_cast<uint32_t>(std::round(nextLevelXP * 0.05f));
-#endif
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+    {
+        // Pets need only 25% of XP to level up compared to players
+        return static_cast<uint32_t>(std::round(nextLevelXP * 0.25f));
+    }
+    else
+    {
+        // Pets need only 5% of XP to level up compared to players
+        return static_cast<uint32_t>(std::round(nextLevelXP * 0.05f));
+    }
 }
 
 void Pet::applyStatsForLevel()
@@ -608,9 +594,12 @@ PetCommands Pet::getPetAction() const
     return m_petAction;
 }
 
-#if VERSION_STRING < Cata
 HappinessStates Pet::getHappinessState() const
 {
+    // Happiness no longer exists Cata+
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+        return HAPPINESS_STATE_CONTENT;
+
     const auto happinessPoints = getPower(POWER_TYPE_HAPPINESS);
     if (happinessPoints < PET_HAPPINESS_UPDATE_VALUE)
         return HAPPINESS_STATE_UNHAPPY;
@@ -625,7 +614,6 @@ float_t Pet::getHappinessDamageMod() const
 {
     return 0.25f * static_cast<float_t>(getHappinessState()) + 0.5f;
 }
-#endif
 
 uint8_t Pet::getPetDiet() const
 {
@@ -644,24 +632,29 @@ bool Pet::_preparePetForPush(PetCache const* petCache)
         const auto ownerLevel = m_unitOwner->getLevel();
         // Pet level should never be higher
         auto petLevel = std::min(getLevel(), ownerLevel);
-#if VERSION_STRING == WotLK
-        // Hunter pets should be max 5 levels below owner in wotlk
-        if (m_petType == PET_TYPE_HUNTER)
-            petLevel = ownerLevel > 5 && petLevel < (ownerLevel - 5) ? ownerLevel - 5 : petLevel;
-#elif VERSION_STRING >= Cata
-        // todo: confirm this
-        petLevel = ownerLevel;
-#endif
+        if (WoW::isServerExpansion(WoW::Expansion::_WotLK))
+        {
+            // Hunter pets should be max 5 levels below owner in wotlk
+            if (m_petType == PET_TYPE_HUNTER)
+                petLevel = ownerLevel > 5 && petLevel < (ownerLevel - 5) ? ownerLevel - 5 : petLevel;
+        }
+        else if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+        {
+            // todo: confirm this
+            petLevel = ownerLevel;
+        }
+
         setLevel(petLevel);
     }
 
     if (m_petType == PET_TYPE_HUNTER)
     {
         setClass(WARRIOR);
-#if VERSION_STRING < Cata
-        setMaxPower(POWER_TYPE_HAPPINESS, 1000000);
-        setPower(POWER_TYPE_HAPPINESS, PET_HAPPINESS_UPDATE_VALUE / 2);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+        {
+            setMaxPower(POWER_TYPE_HAPPINESS, 1000000);
+            setPower(POWER_TYPE_HAPPINESS, PET_HAPPINESS_UPDATE_VALUE / 2);
+        }
         setMaxPower(POWER_TYPE_FOCUS, 100);
         setPower(POWER_TYPE_FOCUS, 100);
         setPowerType(POWER_TYPE_FOCUS);
@@ -669,31 +662,35 @@ bool Pet::_preparePetForPush(PetCache const* petCache)
         setPetExperience(isNewSummon ? 0 : petCache->xp);
         setPetNextLevelExperience(getNextLevelXp(getLevel()));
 
-#if VERSION_STRING >= TBC
-        // Since TBC all hunter pets have same base attack speed
-        setBaseAttackTime(MELEE, 2000);
-        setBaseAttackTime(OFFHAND, 2000);
-        setBaseAttackTime(RANGED, 2000);
-#endif
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_TBC))
+        {
+            // Since TBC all hunter pets have same base attack speed
+            setBaseAttackTime(MELEE, 2000);
+            setBaseAttackTime(OFFHAND, 2000);
+            setBaseAttackTime(RANGED, 2000);
+        }
     }
     else
     {
         setClass(MAGE);
         setPowerType(POWER_TYPE_MANA);
 
-#if VERSION_STRING >= TBC
-        // todo: should warlock minions also use properties?
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_TBC))
+        {
+            // todo: should warlock minions also use properties?
+            setBaseAttackTime(MELEE, creature_properties->AttackTime);
+            setBaseAttackTime(OFFHAND, creature_properties->AttackTime);
+            setBaseAttackTime(RANGED, creature_properties->RangedAttackTime);
+        }
+    }
+
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+    {
         setBaseAttackTime(MELEE, creature_properties->AttackTime);
         setBaseAttackTime(OFFHAND, creature_properties->AttackTime);
         setBaseAttackTime(RANGED, creature_properties->RangedAttackTime);
-#endif
     }
 
-#if VERSION_STRING == Classic
-    setBaseAttackTime(MELEE, creature_properties->AttackTime);
-    setBaseAttackTime(OFFHAND, creature_properties->AttackTime);
-    setBaseAttackTime(RANGED, creature_properties->RangedAttackTime);
-#endif
     setAttackPower(0);
     setAttackPowerMods(0);
     setModCastSpeed(1.0f);
@@ -719,36 +716,37 @@ bool Pet::_preparePetForPush(PetCache const* petCache)
 
         if (m_petType == PET_TYPE_HUNTER)
         {
-#if VERSION_STRING < Cata
-            setPower(POWER_TYPE_HAPPINESS, petCache->current_happiness);
-#endif
-#if VERSION_STRING == WotLK || VERSION_STRING == Cata
-            setPetTalentPoints(static_cast<uint8_t>(petCache->talentpoints));
-#endif
+            if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+                setPower(POWER_TYPE_HAPPINESS, petCache->current_happiness);
 
-#if VERSION_STRING == Classic
-            if (!petCache->renamable)
-                addUnitFlags(UNIT_FLAG_PET_CAN_BE_ABANDONED);
+            if (WoW::isServerExpansionBetween(WoW::Expansion::_WotLK, WoW::Expansion::_Cata))
+                setPetTalentPoints(static_cast<uint8_t>(petCache->talentpoints));
+
+            if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+            {
+                if (!petCache->renamable)
+                    addUnitFlags(UNIT_FLAG_PET_CAN_BE_ABANDONED);
+                else
+                    addUnitFlags(UNIT_FLAG_PET_CAN_BE_ABANDONED | UNIT_FLAG_PET_CAN_BE_RENAMED);
+            }
             else
-                addUnitFlags(UNIT_FLAG_PET_CAN_BE_ABANDONED | UNIT_FLAG_PET_CAN_BE_RENAMED);
-#else
-            if (!petCache->renamable)
-                setPetFlags(PET_FLAG_CAN_BE_ABANDONED);
-            else
-                setPetFlags(PET_FLAG_CAN_BE_ABANDONED | PET_FLAG_CAN_BE_RENAMED);
-#endif
+            {
+                if (!petCache->renamable)
+                    setPetFlags(PET_FLAG_CAN_BE_ABANDONED);
+                else
+                    setPetFlags(PET_FLAG_CAN_BE_ABANDONED | PET_FLAG_CAN_BE_RENAMED);
+            }
         }
     }
     else if (isNewSummon && m_petType == PET_TYPE_HUNTER && m_unitOwner->isPlayer())
     {
-#if VERSION_STRING == WotLK || VERSION_STRING == Cata
-        setPetTalentPoints(getTotalTalentPoints());
-#endif
-#if VERSION_STRING == Classic
-        addUnitFlags(UNIT_FLAG_PET_CAN_BE_ABANDONED | UNIT_FLAG_PET_CAN_BE_RENAMED);
-#else
-        setPetFlags(PET_FLAG_CAN_BE_ABANDONED | PET_FLAG_CAN_BE_RENAMED);
-#endif
+        if (WoW::isServerExpansionBetween(WoW::Expansion::_WotLK, WoW::Expansion::_Cata))
+            setPetTalentPoints(getTotalTalentPoints());
+
+        if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+            addUnitFlags(UNIT_FLAG_PET_CAN_BE_ABANDONED | UNIT_FLAG_PET_CAN_BE_RENAMED);
+        else
+            setPetFlags(PET_FLAG_CAN_BE_ABANDONED | PET_FLAG_CAN_BE_RENAMED);
     }
 
     // loadFromDB() (called by Player::spawnPet()) now always revives the Pet if it was dead.
@@ -922,11 +920,9 @@ bool Pet::_preparePetForPush(PetCache const* petCache)
         plrOwner->castPetAuraSpells();
 
         // SendSpellsToOwner();
-#if VERSION_STRING == WotLK || VERSION_STRING == Cata
         // Send pet talents
         if (m_petType == PET_TYPE_HUNTER)
             SendTalentsToOwner();
-#endif
 
         // Update player pet data for permanent pets
         if (!m_petExpires)
@@ -944,12 +940,10 @@ void Pet::_setNameForEntry(uint32_t entry, SpellInfo const* createdBySpell)
     if (!m_unitOwner->isPlayer() || !isCreatedBySummonPetSpell)
     {
         // TODO: fix localization for cata+
-#if VERSION_STRING < Cata
         // Pets that are owned by creatures or are not from summon pet spell should use default name
         if (const auto localizedCreature = sMySQLStore.getLocalizedCreature(creature_properties->Id, sWorld.getDbcLocaleLanguageId()))
             m_petName.assign(localizedCreature->name);
         else
-#endif
             m_petName.assign(creature_properties->Name);
 
         return;
@@ -978,13 +972,11 @@ void Pet::_setNameForEntry(uint32_t entry, SpellInfo const* createdBySpell)
         case PET_GHOUL:
         {
             // TODO: fix localization for cata+
-#if VERSION_STRING < Cata
             // TODO: name should be randomized but name gen data not in dbcs?
             // Use creature name for now
             if (const auto localizedCreature = sMySQLStore.getLocalizedCreature(creature_properties->Id, sWorld.getDbcLocaleLanguageId()))
                 m_petName.assign(localizedCreature->name);
             else
-#endif
                 m_petName.assign(creature_properties->Name);
         } break;
         default:
@@ -1269,16 +1261,17 @@ void Pet::_addSpell(SpellInfo const* spellInfo, [[maybe_unused]] bool silently, 
     if (!IsInWorld())
         return;
 
-#if VERSION_STRING >= WotLK
-    if (!silently && !(spellInfo->getAttributes() & ATTRIBUTES_NO_CAST))
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
     {
-        if (auto* const plrOwner = getPlayerOwner())
+        if (!silently && !(spellInfo->getAttributes() & ATTRIBUTES_NO_CAST))
         {
-            AscEmu::Packets::SmsgPetLearnedSpell managedPacket(spellInfo->getId());
-            plrOwner->getSession()->sendManagedPacket(managedPacket);
+            if (auto* const plrOwner = getPlayerOwner())
+            {
+                AscEmu::Packets::SmsgPetLearnedSpell managedPacket(spellInfo->getId());
+                plrOwner->getSession()->sendManagedPacket(managedPacket);
+            }
         }
     }
-#endif
 
     // Cast talents and auto castable spells with learn spell effect
     if ((spellInfo->isTalent() || spellInfo->getAttributesEx() & ATTRIBUTESEX_AUTOCASTED_AT_SPELL_LEARN) && spellInfo->hasEffect(SPELL_EFFECT_LEARN_SPELL))
@@ -1320,8 +1313,7 @@ std::tuple<bool, uint8_t> Pet::_removeSpell(uint32_t spellId, [[maybe_unused]]bo
         }
     }
 
-#if VERSION_STRING >= WotLK
-    if (!silently)
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) && !silently)
     {
         if (auto* const plrOwner = getPlayerOwner())
         {
@@ -1332,7 +1324,6 @@ std::tuple<bool, uint8_t> Pet::_removeSpell(uint32_t spellId, [[maybe_unused]]bo
             }
         }
     }
-#endif
 
     if (!removingPreviousRanks)
     {
@@ -1510,7 +1501,9 @@ void Pet::sendPetCastFailed(uint32_t spellId, uint16_t reason)
 
 void Pet::SendTalentsToOwner()
 {
-#if VERSION_STRING == WotLK || VERSION_STRING == Cata
+    if (!WoW::isServerExpansionBetween(WoW::Expansion::_WotLK, WoW::Expansion::_Cata))
+        return;
+
     auto* plrOwner = getPlayerOwner();
     if (plrOwner == nullptr || plrOwner->getSession() == nullptr)
         return;
@@ -1554,12 +1547,13 @@ void Pet::SendTalentsToOwner()
 
     SmsgUpdateTalentData managedPacket(std::move(petTalents));
     plrOwner->getSession()->sendManagedPacket(managedPacket);
-#endif
 }
 
 void Pet::WipeTalents()
 {
-#if VERSION_STRING < Mop
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop))
+        return;
+
     for (uint32_t i = 0; i < sTalentStore.getNumRows(); i++)
     {
         auto talent = sTalentStore.lookupEntry(i);
@@ -1575,7 +1569,6 @@ void Pet::WipeTalents()
     }
 
     sendSpellsToController(m_unitOwner, m_duration);
-#endif
 }
 
 void Pet::ApplySummonLevelAbilities()
@@ -1893,15 +1886,11 @@ void Pet::die(Unit* pAttacker, uint32_t /*damage*/, [[maybe_unused]] uint32_t sp
         // Remove pet aura spells instantly on death
         plrOwner->removePetAuraSpells();
 
-#if VERSION_STRING < Cata
-        Pet* pPet = this;
-
         // dying pet looses 1 happiness level (not in BG)
-        if (m_petType == PET_TYPE_HUNTER && !pPet->IsInBg())
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata) && m_petType == PET_TYPE_HUNTER && !IsInBg())
         {
-            pPet->modPower(POWER_TYPE_HAPPINESS, -PET_HAPPINESS_UPDATE_VALUE);
+            modPower(POWER_TYPE_HAPPINESS, -PET_HAPPINESS_UPDATE_VALUE);
         }
-#endif
     } //////////////////////////////////////////////////////////////////////////////////////////
 
     // Clear health batch on death

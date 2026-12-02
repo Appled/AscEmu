@@ -4195,7 +4195,7 @@ void Spell::SpellEffectSummonPet(uint8_t effectIndex) //summon - pet
             return;
         }
 
-        const auto foundPetId = p_caster->getPetIdFromSlot(PET_SLOT_FIRST_ACTIVE_SLOT);
+        const auto foundPetId = p_caster->getPetIdFromSlot(PetSlots::FirstActiveSlot);
         if (foundPetId.has_value())
         {
             const auto petno = foundPetId.value();
@@ -6155,7 +6155,7 @@ void Spell::SpellEffectRenamePet(uint8_t /*effectIndex*/)
         !static_cast< Pet* >(m_unitTarget)->getPlayerOwner() || static_cast< Pet* >(m_unitTarget)->getPlayerOwner()->getClass() != HUNTER)
         return;
 
-    if (WoW::isServerExpansion(WoW::Expansion::_Classic))
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
         m_unitTarget->addUnitFlags(UNIT_FLAG_PET_CAN_BE_RENAMED);
     else
         m_unitTarget->addPetFlags(PET_FLAG_CAN_BE_RENAMED);

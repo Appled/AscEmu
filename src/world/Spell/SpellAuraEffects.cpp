@@ -1429,7 +1429,7 @@ void Aura::spellAuraEffectModShapeshift(AuraEffectModifier* aurEff, bool apply)
                 // Also, check for skeleton transforms (i.e. Noggenfogger Elixir) which overwrite shapeshifting in Classic
                 const auto takePriority = (transformSpell->getAttributes() & ATTRIBUTES_IGNORE_INVULNERABILITY && transformSpell->getAttributesEx() & ATTRIBUTESEX_NO_INITIAL_AGGRO) || transformSpell->getAttributesExC() & ATTRIBUTESEXC_HIGH_PRIORITY;
                 if (takePriority || transformSpell->isNegativeAura() ||
-                    (WoW::isServerExpansion(WoW::Expansion::_Classic) && transformSpell->getAttributes() == 0x28000000))
+                    (WoW::isServerExpansion(WoW::Expansion::_Vanilla) && transformSpell->getAttributes() == 0x28000000))
                     overWriteDisplay = false;
             }
 

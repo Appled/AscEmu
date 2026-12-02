@@ -2000,7 +2000,7 @@ SpellCastResult Spell::canCast(const bool secondCheck, uint32_t* parameter1, uin
                         return SPELL_FAILED_DONT_REPORT;
                     }
 
-                    if (p_caster->getPetCount() >= PET_SLOT_MAX_TOTAL_PET_COUNT)
+                    if (p_caster->getPetCount() >= PetSlots::getMaxTotalPetCount())
                     {
                         SendTameFailure(PETTAME_TOOMANY);
                         return SPELL_FAILED_DONT_REPORT;
@@ -2140,7 +2140,7 @@ SpellCastResult Spell::canCast(const bool secondCheck, uint32_t* parameter1, uin
                 auto foundDeadPet = false;
                 for (const auto& [petSlot, petId] : p_caster->getPetCachedSlotMap())
                 {
-                    if (petSlot >= PET_SLOT_MAX_ACTIVE_SLOT)
+                    if (petSlot >= PetSlots::getMaxActiveSlot())
                         break;
 
                     const auto petCache = p_caster->getPetCache(petId);
@@ -3017,7 +3017,7 @@ SpellCastResult Spell::canCast(const bool secondCheck, uint32_t* parameter1, uin
                         auto foundDeadPet = false;
                         for (const auto& [petSlot, petId] : p_caster->getPetCachedSlotMap())
                         {
-                            if (petSlot >= PET_SLOT_MAX_ACTIVE_SLOT)
+                            if (petSlot >= PetSlots::getMaxActiveSlot())
                                 break;
 
                             const auto petCache = p_caster->getPetCache(petId);

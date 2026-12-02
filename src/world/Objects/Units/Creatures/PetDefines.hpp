@@ -95,27 +95,43 @@ enum PetSpellState : uint8_t
     PET_SPELL_STATE_NOT_SPELL           = 0x04  // react or action
 };
 
-enum PetSlots : uint8_t
+namespace PetSlots
 {
-#if VERSION_STRING < WotLK
-    PET_SLOT_MAX_ACTIVE_SLOT            = 1,
-    PET_SLOT_MAX_STABLE_SLOT            = 2,
-#elif VERSION_STRING == WotLK
-    PET_SLOT_MAX_ACTIVE_SLOT            = 1,
-    PET_SLOT_MAX_STABLE_SLOT            = 4,
-#elif VERSION_STRING == Cata
-    PET_SLOT_MAX_ACTIVE_SLOT            = 5,
-    PET_SLOT_MAX_STABLE_SLOT            = 20,
-#elif VERSION_STRING >= Mop
-    PET_SLOT_MAX_ACTIVE_SLOT            = 5,
-    PET_SLOT_MAX_STABLE_SLOT            = 50,
-#endif
+    constexpr uint8_t FirstActiveSlot = 0;
+    constexpr uint8_t FirstStableSlot = 5; // Reserve 0-4 slots for active pets in all versions
 
-    PET_SLOT_FIRST_ACTIVE_SLOT          = 0,
-    PET_SLOT_FIRST_STABLE_SLOT          = 5, // Reserve 0-4 slots for active pets in all versions
-    PET_SLOT_LAST_STABLE_SLOT           = PET_SLOT_FIRST_STABLE_SLOT + PET_SLOT_MAX_STABLE_SLOT, // Slot is zero indexed so actual value is -1
-    PET_SLOT_MAX_TOTAL_PET_COUNT        = PET_SLOT_MAX_ACTIVE_SLOT + PET_SLOT_MAX_STABLE_SLOT,
-};
+    inline uint8_t getMaxActiveSlot() noexcept
+    {
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            return 1;
+
+        return 5;
+    }
+
+    inline uint8_t getMaxStableSlot() noexcept
+    {
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+            return 2;
+        else if (WoW::isServerExpansion(WoW::Expansion::_WotLK))
+            return 4;
+        else if (WoW::isServerExpansion(WoW::Expansion::_Cata))
+            return 20;
+
+        // Mop+
+        return 50;
+    }
+
+    // Slot is zero indexed so actual value is -1
+    inline uint8_t getLastStableSlot() noexcept
+    {
+        return FirstStableSlot + getMaxStableSlot();
+    }
+
+    inline uint8_t getMaxTotalPetCount() noexcept
+    {
+        return getMaxActiveSlot() + getMaxStableSlot();
+    }
+}
 
 enum HappinessStates : uint8_t
 {
@@ -146,18 +162,34 @@ namespace PetStableResult
     enum Messages : uint8_t
     {
         NotEnoughMoney                  = 1,
-#if VERSION_STRING >= Cata
-        SlotLocked                      = 3,
-#endif
+        SlotLocked_Cata                 = 3, // Cata+
         Error                           = 6, // todo: confirm if exists in cata or replaced by 12
         StableSuccess                   = 8,
         UnstableSuccess                 = 9,
         BuySuccess                      = 10,
-#if VERSION_STRING == WotLK
-        ExoticNotAvailable              = 12,
-#elif VERSION_STRING >= Cata
-        ExoticNotAvailable              = 11,
-        InternalError                   = 12,
-#endif
+        ExoticNotAvailable_Wotlk        = 12, // Wotlk only
+        ExoticNotAvailable_Cata         = 11, // Cata+
+        InternalError_Cata              = 12, // Cata+
     };
+
+    // Runtime dependant values
+
+    inline uint8_t getSlotLocked() noexcept
+    {
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            return PetStableResult::Error;
+
+        return PetStableResult::SlotLocked_Cata;
+    }
+
+    inline uint8_t getExoticNotAvailable() noexcept
+    {
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+            return PetStableResult::Error;
+        else if (WoW::isServerExpansion(WoW::Expansion::_WotLK))
+            return PetStableResult::ExoticNotAvailable_Wotlk;
+
+        // Cata+
+        return PetStableResult::ExoticNotAvailable_Cata;
+    }
 }

@@ -1968,7 +1968,7 @@ uint16_t Spell::CanCast(bool /*tolerate*/)
 
                     if (ground + 0.75 > liquidLevel)
                     {
-                        return WoW::isServerExpansion(WoW::Expansion::_Classic) ?
+                        return WoW::isServerExpansion(WoW::Expansion::_Vanilla) ?
                             SPELL_FAILED_NOT_FISHABLE :
                             SPELL_FAILED_TOO_SHALLOW;
                     }
