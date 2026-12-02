@@ -1129,9 +1129,7 @@ public:
         {
             mActions[i].Action = 0;
             mActions[i].Type = 0;
-#if VERSION_STRING < Mop
             mActions[i].Misc = 0;
-#endif
         }
     }
 
@@ -1219,41 +1217,39 @@ struct PlayerCheat
 
 enum GlyphSlotMask
 {
-#if VERSION_STRING < Cata
-    GS_MASK_1 = 0x001,
-    GS_MASK_2 = 0x002,
-    GS_MASK_3 = 0x008,
-    GS_MASK_4 = 0x004,
-    GS_MASK_5 = 0x010,
-    GS_MASK_6 = 0x020
-#elif VERSION_STRING == Cata
-    GS_MASK_1 = 0x001,
-    GS_MASK_2 = 0x002,
-    GS_MASK_3 = 0x040,
+    WOTLK_GS_MASK_1 = 0x001,
+    WOTLK_GS_MASK_2 = 0x002,
+    WOTLK_GS_MASK_3 = 0x008,
+    WOTLK_GS_MASK_4 = 0x004,
+    WOTLK_GS_MASK_5 = 0x010,
+    WOTLK_GS_MASK_6 = 0x020,
 
-    GS_MASK_4 = 0x004,
-    GS_MASK_5 = 0x008,
-    GS_MASK_6 = 0x080,
+    CATA_GS_MASK_1 = 0x001,
+    CATA_GS_MASK_2 = 0x002,
+    CATA_GS_MASK_3 = 0x040,
 
-    GS_MASK_7 = 0x010,
-    GS_MASK_8 = 0x020,
-    GS_MASK_9 = 0x100,
+    CATA_GS_MASK_4 = 0x004,
+    CATA_GS_MASK_5 = 0x008,
+    CATA_GS_MASK_6 = 0x080,
 
-    GS_MASK_LEVEL_25 = GS_MASK_1 | GS_MASK_2 | GS_MASK_3,
-    GS_MASK_LEVEL_50 = GS_MASK_4 | GS_MASK_5 | GS_MASK_6,
-    GS_MASK_LEVEL_75 = GS_MASK_7 | GS_MASK_8 | GS_MASK_9
-#elif VERSION_STRING >= Mop
-    GS_MASK_1 = 0x001,
-    GS_MASK_2 = 0x002,
-    GS_MASK_3 = 0x004,
-    GS_MASK_4 = 0x008,
-    GS_MASK_5 = 0x010,
-    GS_MASK_6 = 0x020,
+    CATA_GS_MASK_7 = 0x010,
+    CATA_GS_MASK_8 = 0x020,
+    CATA_GS_MASK_9 = 0x100,
 
-    GS_MASK_LEVEL_25 = GS_MASK_1 | GS_MASK_2,
-    GS_MASK_LEVEL_50 = GS_MASK_3 | GS_MASK_4,
-    GS_MASK_LEVEL_75 = GS_MASK_5 | GS_MASK_6
-#endif
+    CATA_GS_MASK_LEVEL_25 = CATA_GS_MASK_1 | CATA_GS_MASK_2 | CATA_GS_MASK_3,
+    CATA_GS_MASK_LEVEL_50 = CATA_GS_MASK_4 | CATA_GS_MASK_5 | CATA_GS_MASK_6,
+    CATA_GS_MASK_LEVEL_75 = CATA_GS_MASK_7 | CATA_GS_MASK_8 | CATA_GS_MASK_9,
+
+    MOP_GS_MASK_1 = 0x001,
+    MOP_GS_MASK_2 = 0x002,
+    MOP_GS_MASK_3 = 0x004,
+    MOP_GS_MASK_4 = 0x008,
+    MOP_GS_MASK_5 = 0x010,
+    MOP_GS_MASK_6 = 0x020,
+
+    MOP_GS_MASK_LEVEL_25 = MOP_GS_MASK_1 | MOP_GS_MASK_2,
+    MOP_GS_MASK_LEVEL_50 = MOP_GS_MASK_3 | MOP_GS_MASK_4,
+    MOP_GS_MASK_LEVEL_75 = MOP_GS_MASK_5 | MOP_GS_MASK_6
 };
 
 struct BGScore

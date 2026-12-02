@@ -2729,6 +2729,4 @@ uint32_t ObjectMgr::generateGuildId() { return ++m_hiGuildId; }
 uint32_t ObjectMgr::generateCreatureSpawnId() { return ++m_hiCreatureSpawnId; }
 uint32_t ObjectMgr::generateGameObjectSpawnId() { return ++m_hiGameObjectSpawnId; }
 uint32_t ObjectMgr::generateItemPageEntry() { return ++m_hiItemPageEntry; }
-#if VERSION_STRING > WotLK
 uint64_t ObjectMgr::generateVoidStorageItemId() { return ++m_voidItemId; }
-#endif

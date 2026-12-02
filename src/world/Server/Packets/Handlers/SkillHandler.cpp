@@ -55,27 +55,22 @@ void WorldSession::handleUnlearnTalents(WorldPacket& /*recvPacket*/)
 }
 
 
-void WorldSession::handleLearnMultipleTalentsOpcode([[maybe_unused]] WorldPacket& recvPacket)
+void WorldSession::handleLearnMultipleTalentsOpcode(WorldPacket& recvPacket)
 {
-#if VERSION_STRING < Cata
-#if VERSION_STRING > TBC
     CmsgLearnTalentMultiple srlPacket;
     if (!parsePacket(recvPacket, srlPacket))
         return;
 
     sLogger.debug("Recieved CMSG_LEARN_TALENTS_MULTIPLE");
 
-    for (auto learnTalent : srlPacket.multipleTalents)
+    for (const auto& learnTalent : srlPacket.multipleTalents)
         _player->learnTalent(learnTalent.talentId, learnTalent.talentRank);
 
     _player->sendTalentsInfo();
-#endif
-#endif
 }
 
-void WorldSession::handleLearnPreviewTalentsOpcode([[maybe_unused]] WorldPacket& recvPacket)
+void WorldSession::handleLearnPreviewTalentsOpcode(WorldPacket& recvPacket)
 {
-#if VERSION_STRING >= Cata
     int32_t current_tab;
     uint32_t talent_count;
     uint32_t talent_id;
@@ -93,16 +88,13 @@ void WorldSession::handleLearnPreviewTalentsOpcode([[maybe_unused]] WorldPacket&
     }
 
     _player->sendTalentsInfo();
-#endif
 }
 
-void WorldSession::handleSetPrimaryTalentTreeOpcode([[maybe_unused]] WorldPacket& recvPacket)
+void WorldSession::handleSetPrimaryTalentTreeOpcode(WorldPacket& recvPacket)
 {
-#if VERSION_STRING >= Mop
     CmsgSetPrimaryTalentTree srlPacket;
     if (!parsePacket(recvPacket, srlPacket))
         return;
 
     _player->setPrimaryTalentSpecialization(srlPacket.specializationTabId);
-#endif
 }

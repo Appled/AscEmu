@@ -97,12 +97,8 @@ This file is released under the MIT license. See README-MIT for more information
 #include "Storage/WDB/WDBStructures.hpp"
 #include "Utilities/Narrow.hpp"
 #include "Utilities/Random.hpp"
-
-#if VERSION_STRING <= TBC
 #include "Server/Packets/SmsgUpdateAuraDuration.h"
 #include "Server/Packets/SmsgSetExtraAuraInfo.h"
-#endif
-
 #include "Server/PacketBroadcast.hpp"
 
 #include <algorithm>
@@ -233,24 +229,20 @@ void Unit::Update(unsigned long time_passed)
                 m_healthRegenerationInterruptTime -= time_passed;
         }
 
-#if VERSION_STRING < Cata
         if (m_powerRegenerationInterruptTime > 0)
         {
             if (time_passed >= m_powerRegenerationInterruptTime)
             {
                 m_powerRegenerationInterruptTime = 0;
 
-#if VERSION_STRING > TBC
-                if (isPlayer())
+                if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) && isPlayer())
                     setUnitFlags2(UNIT_FLAG2_ENABLE_POWER_REGEN);
-#endif
             }
             else
             {
                 m_powerRegenerationInterruptTime -= time_passed;
             }
         }
-#endif
 
         if (m_aiInterface != nullptr)
         {
@@ -311,7 +303,6 @@ void Unit::Update(unsigned long time_passed)
 
 void Unit::onAttachToWorld()
 {
-#if VERSION_STRING >= WotLK
     if (isVehicle() && getVehicleKit())
     {
         getVehicleKit()->initialize();
@@ -319,7 +310,6 @@ void Unit::onAttachToWorld()
     }
 
     m_zAxisPosition = 0.0f;
-#endif
 
     getMovementManager()->addToWorld();
 
@@ -340,7 +330,6 @@ void Unit::onPreDetachFromWorld()
 
     getCombatHandler().onRemoveFromWorld();
 
-#if VERSION_STRING > TBC
     if (getCritterGuid() != 0)
     {
         setCritterGuid(0);
@@ -348,7 +337,6 @@ void Unit::onPreDetachFromWorld()
         if (Unit* unit = getWorldMapUnit(getCritterGuid()))
             unit->destroy();
     }
-#endif
 
     m_summonInterface->removeAllSummons();
 
@@ -480,29 +468,24 @@ void Unit::setClass(uint8_t class_) { setField<uint8_t>(UnitField::FieldBytes0Un
 uint8_t Unit::getGender() const { return getField<uint8_t>(UnitField::FieldBytes0Gender); }
 void Unit::setGender(uint8_t gender) { setField<uint8_t>(UnitField::FieldBytes0Gender, gender); }
 
-#if VERSION_STRING >= Mop
-PowerType Unit::getPowerType() const { return static_cast<PowerType>(getField<uint32_t>(UnitField::DisplayPower)); }
-void Unit::setPowerType(uint8_t powerType)
+PowerType Unit::getPowerType() const
 {
-    setField<uint32_t>(UnitField::DisplayPower, static_cast<uint32_t>(powerType));
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop))
+        return static_cast<PowerType>(getField<uint32_t>(UnitField::DisplayPower));
 
-    // Update power type also to group
-    const auto plr = getPlayerOwnerOrSelf();
-    if (plr == nullptr || !plr->IsInWorld() || plr->getGroup() == nullptr)
-        return;
-
-    plr->addGroupUpdateFlag(isPlayer() ? GROUP_UPDATE_FLAG_POWER_TYPE : GROUP_UPDATE_FLAG_PET_POWER_TYPE);
+    return static_cast<PowerType>(getField<uint8_t>(UnitField::FieldBytes0PowerType));
 }
-#else
-PowerType Unit::getPowerType() const { return static_cast<PowerType>(getField<uint8_t>(UnitField::FieldBytes0PowerType)); }
+
 void Unit::setPowerType(uint8_t powerType)
 {
-    setField<uint8_t>(UnitField::FieldBytes0PowerType, powerType);
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop))
+        setField<uint32_t>(UnitField::DisplayPower, static_cast<uint32_t>(powerType));
+    else
+        setField<uint8_t>(UnitField::FieldBytes0PowerType, powerType);
 
-#if VERSION_STRING == TBC
     // TODO Fix this later
-    return;
-#else
+    if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        return;
 
     // Update power type also to group
     const auto plr = getPlayerOwnerOrSelf();
@@ -510,9 +493,7 @@ void Unit::setPowerType(uint8_t powerType)
         return;
 
     plr->addGroupUpdateFlag(isPlayer() ? GROUP_UPDATE_FLAG_POWER_TYPE : GROUP_UPDATE_FLAG_PET_POWER_TYPE);
-#endif
 }
-#endif
 //bytes_0 end
 
 uint32_t Unit::getHealth() const { return getField<uint32_t>(UnitField::Health); }
@@ -523,10 +504,9 @@ void Unit::setHealth(uint32_t health)
 
     setField<uint32_t>(UnitField::Health, health);
 
-#if VERSION_STRING == TBC
     // TODO Fix this later
-    return;
-#else
+    if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        return;
 
     // Update health also to group
     const auto plr = getPlayerOwnerOrSelf();
@@ -534,7 +514,6 @@ void Unit::setHealth(uint32_t health)
         return;
 
     plr->addGroupUpdateFlag(isPlayer() ? GROUP_UPDATE_FLAG_CUR_HP : GROUP_UPDATE_FLAG_PET_CUR_HP);
-#endif
 }
 void Unit::modHealth(int32_t health)
 {
@@ -569,12 +548,10 @@ uint32_t Unit::getPower(PowerType type) const
             return getField<uint32_t>(UnitField::Power4);
         case POWER_FIELD_INDEX_5:
             return getField<uint32_t>(UnitField::Power5);
-#if VERSION_STRING == WotLK
         case POWER_FIELD_INDEX_6:
             return getField<uint32_t>(UnitField::Power6);
         case POWER_FIELD_INDEX_7:
             return getField<uint32_t>(UnitField::Power7);
-#endif
         default:
             return 0;
     }
@@ -614,14 +591,12 @@ void Unit::setPower(PowerType type, uint32_t value, [[maybe_unused]] bool sendPa
         case POWER_FIELD_INDEX_5:
             setField<uint32_t>(UnitField::Power5, value, 0, 0, skipObjectUpdate);
             break;
-#if VERSION_STRING == WotLK
         case POWER_FIELD_INDEX_6:
             setField<uint32_t>(UnitField::Power6, value, 0, 0, skipObjectUpdate);
             break;
         case POWER_FIELD_INDEX_7:
             setField<uint32_t>(UnitField::Power7, value, 0, 0, skipObjectUpdate);
             break;
-#endif
         default:
             return;
     }
@@ -629,10 +604,9 @@ void Unit::setPower(PowerType type, uint32_t value, [[maybe_unused]] bool sendPa
     if (skipObjectUpdate)
         return;
 
-#if VERSION_STRING == TBC
     // TODO Fix this later
-    return;
-#else
+    if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        return;
 
     // Send power update to client
     if (sendPacket)
@@ -644,7 +618,6 @@ void Unit::setPower(PowerType type, uint32_t value, [[maybe_unused]] bool sendPa
         return;
 
     plr->addGroupUpdateFlag(isPlayer() ? GROUP_UPDATE_FLAG_CUR_POWER : GROUP_UPDATE_FLAG_PET_CUR_POWER);
-#endif
 }
 
 void Unit::modPower(PowerType type, int32_t value)
@@ -662,10 +635,9 @@ void Unit::setMaxHealth(uint32_t maxHealth)
 {
     setField<uint32_t>(UnitField::MaxHealth, maxHealth);
 
-#if VERSION_STRING == TBC
     // TODO Fix this later
-    return;
-#else
+    if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        return;
 
     // Update health also to group
     const auto plr = getPlayerOwnerOrSelf();
@@ -674,7 +646,6 @@ void Unit::setMaxHealth(uint32_t maxHealth)
 
     if (maxHealth < getHealth())
         setHealth(maxHealth);
-#endif
 }
 
 void Unit::modMaxHealth(int32_t maxHealth)
@@ -707,12 +678,10 @@ uint32_t Unit::getMaxPower(PowerType type) const
             return getField<uint32_t>(UnitField::MaxPower4);
         case POWER_FIELD_INDEX_5:
             return getField<uint32_t>(UnitField::MaxPower5);
-#if VERSION_STRING == WotLK
         case POWER_FIELD_INDEX_6:
             return getField<uint32_t>(UnitField::MaxPower6);
         case POWER_FIELD_INDEX_7:
             return getField<uint32_t>(UnitField::MaxPower7);
-#endif
         default:
             return 0;
     }
@@ -968,10 +937,9 @@ void Unit::setLevel(uint32_t level)
     if (isPlayer())
         dynamic_cast<Player*>(this)->setNextLevelXp(sMySQLStore.getPlayerXPForLevel(level));
 
-#if VERSION_STRING == TBC
     // TODO Fix this later
-    return;
-#else
+    if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        return;
 
     // Update level also to group
     const auto plr = getPlayerOwnerOrSelf();
@@ -980,7 +948,6 @@ void Unit::setLevel(uint32_t level)
 
     //\ todo: missing update flag for pet level
     plr->addGroupUpdateFlag(isPlayer() ? GROUP_UPDATE_FLAG_LEVEL : 0);
-#endif
 }
 
 uint32_t Unit::getFactionTemplate() const { return getField<uint32_t>(UnitField::FactionTemplate); }
@@ -1015,11 +982,9 @@ void Unit::setFaction(uint32_t factionId)
 // 6.x+: every visible item slot holds the item and its appearance values, the field index of a slot doubles
 static uint8_t virtualItemFieldIndex(uint8_t slot)
 {
-#if VERSION_STRING >= WoD
-    return static_cast<uint8_t>(slot * 2);
-#else
-    return slot;
-#endif
+    return WoW::isServerExpansionAtLeast(WoW::Expansion::_WoD) ?
+        static_cast<uint8_t>(slot * 2) :
+        slot;
 }
 
 uint32_t Unit::getVirtualItemSlotOrDisplayId(uint8_t slot) const { return getField<uint32_t>(UnitField::VirtualItemSlotDisplay, virtualItemFieldIndex(slot)); }
@@ -1196,19 +1161,15 @@ bool Unit::canSwim()
         return false;
     if (hasUnitFlags(UNIT_FLAG_PVP_ATTACKABLE)) // is player
         return true;
-#if VERSION_STRING >= TBC
+    // todo: unitflags2 but flag value is unitflags?
     if (hasUnitFlags2(UNIT_FLAG_PLAYER_CONTROLLED_CREATURE))
         return false;
-#endif
     if (isPet() && hasUnitFlags(UNIT_FLAG_PET_IN_COMBAT))
         return true;
-#if VERSION_STRING == Classic
-    return hasUnitFlags(UNIT_FLAG_SWIMMING);
-#else
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+        return hasUnitFlags(UNIT_FLAG_SWIMMING);
     return hasUnitFlags(UNIT_FLAG_UNKNOWN_5 | UNIT_FLAG_SWIMMING);
-#endif
 }
-
 
 uint32_t Unit::getUnitFlags2() const
 {
@@ -1364,10 +1325,9 @@ void Unit::setDisplayId(uint32_t id)
 {
     setField<uint32_t>(UnitField::DisplayId, id);
 
-#if VERSION_STRING == TBC
     // TODO Fix this later
-    return;
-#else
+    if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        return;
 
     // Update display id also to group
     const auto plr = getPlayerOwnerOrSelf();
@@ -1376,7 +1336,6 @@ void Unit::setDisplayId(uint32_t id)
 
     //\ todo: missing update flag for player display id
     plr->addGroupUpdateFlag(isPlayer() ? 0 : GROUP_UPDATE_FLAG_PET_MODEL_ID);
-#endif
 }
 void Unit::resetDisplayId()
 {
@@ -3420,15 +3379,14 @@ float_t Unit::applySpellHealingBonusDone(Unit* originalCaster, SpellInfo const* 
     {
         switch (realCaster->getClass())
         {
-            case WARRIOR:
-#if VERSION_STRING != Classic
-            // Hunters in classic benefit from spell power
             case HUNTER:
-#endif
+                // Hunters in classic benefit from spell power
+                if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+                    break;
+            [[fallthrough]];
+            case WARRIOR:
             case ROGUE:
-#if VERSION_STRING >= WotLK
             case DEATHKNIGHT:
-#endif
                 return floatHeal;
             default:
                 break;
@@ -3518,15 +3476,14 @@ float_t Unit::applySpellDamageBonusDone(Unit* originalCaster, Unit const* target
     {
         switch (realCaster->getClass())
         {
-            case WARRIOR:
-#if VERSION_STRING != Classic
-            // Hunters in classic benefit from spell power
             case HUNTER:
-#endif
+                // Hunters in classic benefit from spell power
+                if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+                    break;
+            [[fallthrough]];
+            case WARRIOR:
             case ROGUE:
-#if VERSION_STRING >= WotLK
             case DEATHKNIGHT:
-#endif
                 canBenefitFromSpellPower = false;
                 break;
             default:
@@ -3848,11 +3805,10 @@ float_t Unit::getCriticalDamageBonusForSpell(float_t damage, Unit* target, Spell
     // todo: move this elsewhere and correct it to work on all versions
     if (target != nullptr && target->isPlayer())
     {
-#if VERSION_STRING >= Cata
-        float_t dmgReductionPct = 2.0f * dynamic_cast<Player*>(target)->calcRating(CR_RESILIENCE_CRIT_TAKEN) / 100.0f;
-#else
-        float_t dmgReductionPct = 2.0f * static_cast<Player*>(target)->calcRating(CR_CRIT_TAKEN_MELEE) / 100.0f;
-#endif
+        float_t dmgReductionPct = WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata) ?
+            2.0f * dynamic_cast<Player*>(target)->calcRating(CR_RESILIENCE_CRIT_TAKEN) / 100.0f :
+            2.0f * static_cast<Player*>(target)->calcRating(CR_CRIT_TAKEN_MELEE) / 100.0f;
+
         if (dmgReductionPct > 1.0f)
             dmgReductionPct = 1.0f;
 
@@ -3889,12 +3845,9 @@ void Unit::sendSpellNonMeleeDamageLog(Object* caster, Object* target, SpellInfo 
         return;
 
     // Classic does not use school mask
-    uint32_t school = 0;
-#if VERSION_STRING == Classic
-    school = spellInfo->getFirstSchoolFromSchoolMask();
-#else
-    school = spellInfo->getSchoolMask();
-#endif
+    uint32_t school = WoW::isServerExpansion(WoW::Expansion::_Vanilla) ?
+        spellInfo->getFirstSchoolFromSchoolMask() :
+        spellInfo->getSchoolMask();
 
     SmsgSpellnonmeleedamagelog managedPacket(target->GetNewGUID(), caster->GetNewGUID(), uint32_t(spellInfo->getId()), uint32_t(damage),
         uint32_t(overKill), uint8_t(school), uint32_t(absorbedDamage), uint32_t(resistedDamage), isPeriodicDamage, uint32_t(blockedDamage), isCriticalHit);
@@ -4265,12 +4218,13 @@ void Unit::addAura(std::unique_ptr<Aura> auraHolder)
     {
         m_auraVisualList[visualSlot] = aur->getSpellId();
 
-#if VERSION_STRING < WotLK
-        setAura(aur, true);
-        setAuraFlags(aur, true);
-        setAuraLevel(aur);
-        setAuraApplication(aur);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        {
+            setAura(aur, true);
+            setAuraFlags(aur, true);
+            setAuraLevel(aur);
+            setAuraApplication(aur);
+        }
 
         // Send packet
         sendAuraUpdate(aur, false);
@@ -4358,14 +4312,18 @@ void Unit::addAura(std::unique_ptr<Aura> auraHolder)
 uint8_t Unit::findVisualSlotForAura(Aura const* aur) const
 {
     uint8_t visualSlot = 0xFF;
-#if VERSION_STRING < WotLK
-    // Pre wotlk do not send self casted passive area auras
-    if (aur->isPassive() && (!aur->isAreaAura() || aur->getCasterGuid() == getGuid()))
-#else
-    // Since wotlk send all passive area auras
-    if (aur->isPassive() && !aur->isAreaAura() && !aur->hasAuraEffect(SPELL_AURA_IGNORE_TARGET_AURA_STATE))
-#endif
-        return visualSlot;
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+    {
+        // Pre wotlk do not send self casted passive area auras
+        if (aur->isPassive() && (!aur->isAreaAura() || aur->getCasterGuid() == getGuid()))
+            return visualSlot;
+    }
+    else
+    {
+        // Since wotlk send all passive area auras
+        if (aur->isPassive() && !aur->isAreaAura() && !aur->hasAuraEffect(SPELL_AURA_IGNORE_TARGET_AURA_STATE))
+            return visualSlot;
+    }
 
     uint8_t start, end;
     if (!aur->isNegative())
@@ -4628,9 +4586,8 @@ bool Unit::hasAuraWithSpellType(SpellTypes type, uint64_t casterGuid/* = 0*/, ui
     return false;
 }
 
-bool Unit::hasAuraState(AuraState state, [[maybe_unused]] SpellInfo const* spellInfo, [[maybe_unused]] Unit const* caster) const
+bool Unit::hasAuraState(AuraState state, SpellInfo const* spellInfo, Unit const* caster) const
 {
-#if VERSION_STRING >= WotLK
     if (caster != nullptr && spellInfo != nullptr && caster->hasAuraWithAuraEffect(SPELL_AURA_IGNORE_TARGET_AURA_STATE))
     {
         const auto& auraStateList = caster->getAuraEffectList(SPELL_AURA_IGNORE_TARGET_AURA_STATE);
@@ -4640,7 +4597,6 @@ bool Unit::hasAuraState(AuraState state, [[maybe_unused]] SpellInfo const* spell
                 return true;
         }
     }
-#endif
 
     return getAuraState() & (1 << (state - 1));
 }
@@ -5108,56 +5064,59 @@ void Unit::sendAuraUpdate(Aura* aur, bool remove)
     if (aur->getVisualSlot() >= AuraSlots::getNegativeVisualSlotEnd())
         return;
 
-#if VERSION_STRING < WotLK
-    if (!remove)
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
     {
-#if VERSION_STRING == Classic
-        if (isPlayer() && !(aur->isPassive() && (!aur->isAreaAura() || aur->getCasterGuid() == getGuid())))
+        if (!remove)
         {
-            SmsgUpdateAuraDuration updateAuraDuration(aur->getVisualSlot(), aur->getTimeLeft());
-            PacketBroadcast::sendToSet(*this, updateAuraDuration, true);
-        }
-#else
-        if (isPlayer() && !(aur->isPassive() && (!aur->isAreaAura() || aur->getCasterGuid() == getGuid())) && !(aur->getSpellInfo()->getAttributesExE() & ATTRIBUTESEXE_HIDE_DURATION))
-        {
-            SmsgUpdateAuraDuration updateAuraDuration(aur->getVisualSlot(), aur->getTimeLeft());
-            PacketBroadcast::sendToSet(*this, updateAuraDuration, true);
+            if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+            {
+                if (isPlayer() && !(aur->isPassive() && (!aur->isAreaAura() || aur->getCasterGuid() == getGuid())))
+                {
+                    SmsgUpdateAuraDuration updateAuraDuration(aur->getVisualSlot(), aur->getTimeLeft());
+                    PacketBroadcast::sendToSet(*this, updateAuraDuration, true);
+                }
+            }
+            else
+            {
+                if (isPlayer() && !(aur->isPassive() && (!aur->isAreaAura() || aur->getCasterGuid() == getGuid())) && !(aur->getSpellInfo()->getAttributesExE() & ATTRIBUTESEXE_HIDE_DURATION))
+                {
+                    SmsgUpdateAuraDuration updateAuraDuration(aur->getVisualSlot(), aur->getTimeLeft());
+                    PacketBroadcast::sendToSet(*this, updateAuraDuration, true);
 
-            auto guid = GetNewGUID();
-            SmsgSetExtraAuraInfo setExtraAuraInfo(guid, aur->getVisualSlot(), aur->getSpellId(), aur->getMaxDuration(), aur->getTimeLeft());
-            PacketBroadcast::sendToSet(*this, setExtraAuraInfo, true);
+                    auto guid = GetNewGUID();
+                    SmsgSetExtraAuraInfo setExtraAuraInfo(guid, aur->getVisualSlot(), aur->getSpellId(), aur->getMaxDuration(), aur->getTimeLeft());
+                    PacketBroadcast::sendToSet(*this, setExtraAuraInfo, true);
+                }
+
+                const auto caster = aur->getUnitCaster();
+                if (caster != nullptr && caster->isPlayer() && caster->getGuid() != getGuid())
+                {
+                    SmsgSetExtraAuraInfoNeedUpdate managedPacket(GetNewGUID(), uint8_t(aur->getVisualSlot()), uint32_t(aur->getSpellId()),
+                        uint32_t(aur->getMaxDuration()), uint32_t(aur->getTimeLeft()));
+                    PacketBroadcast::sendToSet(*caster, managedPacket, true);
+                }
+            }
+        }
+        else if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        {
+            const auto caster = aur->getUnitCaster();
+            if (caster != nullptr && caster->isPlayer())
+            {
+                SmsgClearExtraAuraInfo managedPacket(getGuid(), aur->getSpellId());
+                PacketBroadcast::sendToSet(*caster, managedPacket, true);
+            }
         }
 
-        const auto caster = aur->getUnitCaster();
-        if (caster != nullptr && caster->isPlayer() && caster->getGuid() != getGuid())
-        {
-            SmsgSetExtraAuraInfoNeedUpdate managedPacket(GetNewGUID(), uint8_t(aur->getVisualSlot()), uint32_t(aur->getSpellId()),
-                uint32_t(aur->getMaxDuration()), uint32_t(aur->getTimeLeft()));
-            PacketBroadcast::sendToSet(*caster, managedPacket, true);
-        }
-#endif
+        return;
     }
-#if VERSION_STRING == TBC
-    else
-    {
-        const auto caster = aur->getUnitCaster();
-        if (caster != nullptr && caster->isPlayer())
-        {
-            SmsgClearExtraAuraInfo managedPacket(getGuid(), aur->getSpellId());
-            PacketBroadcast::sendToSet(*caster, managedPacket, true);
-        }
-    }
-#endif
-#else
+
     SmsgAuraUpdate::AuraUpdate auraUpdate;
 
     auraUpdate.visualSlot = aur->getVisualSlot();
     auraUpdate.flags = aur->getAuraFlags();
     auraUpdate.spellId = aur->getSpellId();
-#if VERSION_STRING >= WoD
     if (WoW::hasOwnClientData(WoW::getServerExpansion()))
         auraUpdate.spellVisualId = aur->getSpellInfo()->getSpellVisual(0);
-#endif
 
     const auto casterUnit = aur->getUnitCaster();
     if (casterUnit != nullptr)
@@ -5177,7 +5136,6 @@ void Unit::sendAuraUpdate(Aura* aur, bool remove)
         auraUpdate.timeLeft = aur->getTimeLeft();
     }
 
-#if VERSION_STRING >= Cata
     if (auraUpdate.flags & AFLAG_SEND_EFFECT_AMOUNT)
     {
         for (uint8_t i = 0; i < MAX_SPELL_EFFECTS; ++i)
@@ -5188,17 +5146,13 @@ void Unit::sendAuraUpdate(Aura* aur, bool remove)
                 auraUpdate.effAmount[i] = 0;
         }
     }
-#endif
 
     SmsgAuraUpdate sendPacket(getGuid(), auraUpdate, remove);
     PacketBroadcast::sendToSet(*this, sendPacket, true);
-
-#endif
 }
 
 void Unit::queueInitialVisiblePacketsForPlayer(Player* target)
 {
-#if VERSION_STRING >= WotLK
     if (target == nullptr)
         return;
 
@@ -5219,10 +5173,8 @@ void Unit::queueInitialVisiblePacketsForPlayer(Player* target)
         auraUpdate.flags = aur->getAuraFlags();
         auraUpdate.visualSlot = aur->getVisualSlot();
         auraUpdate.spellId = aur->getSpellId();
-#if VERSION_STRING >= WoD
         if (WoW::hasOwnClientData(WoW::getServerExpansion()))
             auraUpdate.spellVisualId = aur->getSpellInfo()->getSpellVisual(0);
-#endif
 
         const auto casterUnit = aur->getUnitCaster();
         if (casterUnit != nullptr)
@@ -5242,7 +5194,6 @@ void Unit::queueInitialVisiblePacketsForPlayer(Player* target)
             auraUpdate.timeLeft = aur->getTimeLeft();
         }
 
-#if VERSION_STRING >= Cata
         if (auraUpdate.flags & AFLAG_SEND_EFFECT_AMOUNT)
         {
             for (uint8_t x = 0; x < MAX_SPELL_EFFECTS; ++x)
@@ -5253,7 +5204,6 @@ void Unit::queueInitialVisiblePacketsForPlayer(Player* target)
                     auraUpdate.effAmount[x] = 0;
             }
         }
-#endif
 
         packetData.addAuraUpdate(auraUpdate);
         ++updates;
@@ -5265,15 +5215,12 @@ void Unit::queueInitialVisiblePacketsForPlayer(Player* target)
             if (auto packet = session->buildPacket(packetData))
                 target->getUpdateMgr().queueDelayedPacket(std::move(packet));
     }
-#endif
 
     sendMovementFlagsToPlayer(target);
 }
 
 void Unit::sendFullAuraUpdate()
 {
-#if VERSION_STRING < Mop
-#if VERSION_STRING >= WotLK
     auto packetData = SmsgAuraUpdateAll(getGuid(), {});
     auto updates = 0u;
 
@@ -5291,10 +5238,8 @@ void Unit::sendFullAuraUpdate()
         auraUpdate.flags = aur->getAuraFlags();
         auraUpdate.visualSlot = aur->getVisualSlot();
         auraUpdate.spellId = aur->getSpellId();
-#if VERSION_STRING >= WoD
         if (WoW::hasOwnClientData(WoW::getServerExpansion()))
             auraUpdate.spellVisualId = aur->getSpellInfo()->getSpellVisual(0);
-#endif
 
         const auto casterUnit = aur->getUnitCaster();
         if (casterUnit != nullptr)
@@ -5314,7 +5259,6 @@ void Unit::sendFullAuraUpdate()
             auraUpdate.timeLeft = aur->getTimeLeft();
         }
 
-#if VERSION_STRING >= Cata
         if (auraUpdate.flags & AFLAG_SEND_EFFECT_AMOUNT)
         {
             for (uint8_t x = 0; x < MAX_SPELL_EFFECTS; ++x)
@@ -5325,15 +5269,13 @@ void Unit::sendFullAuraUpdate()
                     auraUpdate.effAmount[x] = 0;
             }
         }
-#endif
+
         packetData.addAuraUpdate(auraUpdate);
         ++updates;
     }
 
     PacketBroadcast::sendToSet(*this, packetData, true);
     sLogger.debug("Unit::sendFullAuraUpdate : Updated {} auras for guid {}", updates, getGuid());
-#endif
-#endif
 }
 
 bool Unit::sendPeriodicAuraLog(const WoWGuid& casterGuid, const WoWGuid& targetGuid, SpellInfo const* spellInfo, uint32_t amount, uint32_t overKillOrOverHeal, uint32_t absorbed, uint32_t resisted, AuraEffect auraEffect, bool isCritical, uint32_t miscValue/* = 0*/, float gainMultiplier/* = 0.0f*/)
@@ -5342,12 +5284,9 @@ bool Unit::sendPeriodicAuraLog(const WoWGuid& casterGuid, const WoWGuid& targetG
         return false;
 
     // Classic does not use school mask
-    uint32_t school = 0;
-#if VERSION_STRING == Classic
-    school = spellInfo->getFirstSchoolFromSchoolMask();
-#else
-    school = spellInfo->getSchoolMask();
-#endif
+    uint32_t school = WoW::isServerExpansion(WoW::Expansion::_Vanilla) ?
+        spellInfo->getFirstSchoolFromSchoolMask() :
+        spellInfo->getSchoolMask();
 
     switch (auraEffect)
     {
@@ -5895,10 +5834,8 @@ bool Unit::_canDetectStealthed(Object const* obj, bool stealthSuspicionCheck) co
 
     if (unitTarget != nullptr)
     {
-#if VERSION_STRING >= TBC
         if (detector->hasAuraWithAuraEffect(SPELL_AURA_DETECT_STEALTH))
             return true;
-#endif
 
         if (!detector->isInFront(obj))
             return false;
@@ -7336,10 +7273,8 @@ void Unit::knockbackFrom(float x, float y, float speedXY, float speedZ)
     {
         SmsgMoveKnockBack managedPacket(player->GetNewGUID(), Util::getMSTime(), cosf(player->GetOrientation()), sinf(player->GetOrientation()), speedXY, -speedZ);
         player->getSession()->sendManagedPacket(managedPacket);
-#if VERSION_STRING >= TBC
         if (player->hasAuraWithAuraEffect(SPELL_AURA_ENABLE_FLIGHT2) || player->hasAuraWithAuraEffect(SPELL_AURA_FLY))
             player->setMoveCanFly(true);
-#endif
     }
 }
 
@@ -8186,19 +8121,19 @@ void Unit::exitVehicle(LocationVector const* exitPosition)
 
 bool Unit::isMounted() const
 {
-#if VERSION_STRING == Classic
     // TODO
-    return false;
-#else
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+        return false;
+
     return hasUnitFlags(UNIT_FLAG_MOUNT);
-#endif
 }
 
-void Unit::mount([[maybe_unused]] uint32_t mount, [[maybe_unused]] uint32_t VehicleId, [[maybe_unused]] uint32_t creatureEntry)
+void Unit::mount(uint32_t mount, uint32_t VehicleId, uint32_t creatureEntry)
 {
-#if VERSION_STRING == Classic
     // TODO
-#else
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+        return;
+
     if (mount)
         setMountDisplayId(mount);
 
@@ -8206,7 +8141,6 @@ void Unit::mount([[maybe_unused]] uint32_t mount, [[maybe_unused]] uint32_t Vehi
 
     if (Player* player = ToPlayer())
     {
-#if VERSION_STRING > TBC
         // mount as a vehicle
         if (VehicleId)
         {
@@ -8224,7 +8158,7 @@ void Unit::mount([[maybe_unused]] uint32_t mount, [[maybe_unused]] uint32_t Vehi
                 getVehicleKit()->loadAllAccessories(false);
             }
         }
-#endif
+
         // unsummon pet
         if (player->isPetRequiringTemporaryUnsummon())
             player->unSummonPetTemporarily();
@@ -8245,17 +8179,17 @@ void Unit::mount([[maybe_unused]] uint32_t mount, [[maybe_unused]] uint32_t Vehi
     }
 
     removeAllAurasByAuraInterruptFlag(AURA_INTERRUPT_ON_MOUNT);
-#endif
 }
 
-void Unit::dismount([[maybe_unused]] bool resummonPet/* = true*/)
+void Unit::dismount(bool resummonPet/* = true*/)
 {
     if (!isMounted())
         return;
 
-#if VERSION_STRING == Classic
     // TODO
-#else
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+        return;
+
     setMountDisplayId(0);
     removeUnitFlags(UNIT_FLAG_MOUNT);
 
@@ -8284,7 +8218,6 @@ void Unit::dismount([[maybe_unused]] bool resummonPet/* = true*/)
     SmsgDismount managedDismountPacket(GetNewGUID());
     PacketBroadcast::sendToSet(*this, managedDismountPacket, true);
 
-#if VERSION_STRING >= WotLK
     // dismount as a vehicle
     if (isPlayer() && getVehicleKit())
     {
@@ -8295,7 +8228,6 @@ void Unit::dismount([[maybe_unused]] bool resummonPet/* = true*/)
         // Remove vehicle from player
         removeVehicleKit();
     }
-#endif
 
     removeAllAurasByAuraInterruptFlag(AURA_INTERRUPT_ON_DISMOUNT);
 
@@ -8303,7 +8235,6 @@ void Unit::dismount([[maybe_unused]] bool resummonPet/* = true*/)
     if (Unit* charm = getWorldMapUnit(getCharmGuid()))
         if (charm->isCreature() && charm->hasUnitFlags(UNIT_FLAG_STUNNED) && !charm->hasUnitStateFlag(UNIT_STATE_STUNNED))
             charm->removeUnitFlags(UNIT_FLAG_STUNNED);
-#endif
 }
 
 // Returns collisionheight of the unit. If it is 0, it returns DEFAULT_COLLISION_HEIGHT.
@@ -9743,7 +9674,6 @@ DamageInfo Unit::strike(Unit* pVictim, WeaponDamageType weaponType, SpellInfo co
             dmg.schoolMask = SCHOOL_MASK_NORMAL;
     }
 
-#if VERSION_STRING >= TBC // support classic
     uint32_t vskill = 0;
     //////////////////////////////////////////////////////////////////////////////////////////
     //Victim Skill Base Calculation
@@ -9833,7 +9763,6 @@ DamageInfo Unit::strike(Unit* pVictim, WeaponDamageType weaponType, SpellInfo co
             }
         }
     }
-#endif
 
     //////////////////////////////////////////////////////////////////////////////////////////
     //Attacker Skill Base Calculation
@@ -9942,11 +9871,10 @@ DamageInfo Unit::strike(Unit* pVictim, WeaponDamageType weaponType, SpellInfo co
     //http://www.wowwiki.com/Crushing_blow
     if (pVictim->isPlayer() && !this->isPlayer() && !ability && dmg.schoolMask == SCHOOL_MASK_NORMAL)
     {
-#if VERSION_STRING >= Cata
-        int32_t baseDefense = static_cast<int32_t>(pVictim->getLevelForTarget(this)) * 5;
-#else
-        int32_t baseDefense = static_cast<Player*>(pVictim)->getSkillLineCurrent(SKILL_DEFENSE, false);
-#endif
+        int32_t baseDefense = WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata) ?
+            static_cast<int32_t>(pVictim->getLevelForTarget(this)) * 5 :
+            static_cast<Player*>(pVictim)->getSkillLineCurrent(SKILL_DEFENSE, false);
+
         int32_t skillDiff = self_skill - baseDefense;
         if (skillDiff >= 15)
             crush = -15.0f + 2.0f * skillDiff;
@@ -10026,11 +9954,10 @@ DamageInfo Unit::strike(Unit* pVictim, WeaponDamageType weaponType, SpellInfo co
     }
 
     // by ratings
-#if VERSION_STRING >= Cata
-    crit -= pVictim->isPlayer() ? static_cast<Player*>(pVictim)->calcRating(CR_RESILIENCE_CRIT_TAKEN) : 0.0f;
-#else
-    crit -= pVictim->isPlayer() ? static_cast<Player*>(pVictim)->calcRating(CR_CRIT_TAKEN_MELEE) : 0.0f;
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+        crit -= pVictim->isPlayer() ? static_cast<Player*>(pVictim)->calcRating(CR_RESILIENCE_CRIT_TAKEN) : 0.0f;
+    else
+        crit -= pVictim->isPlayer() ? static_cast<Player*>(pVictim)->calcRating(CR_CRIT_TAKEN_MELEE) : 0.0f;
 
     if (crit < 0)
         crit = 0.0f;
@@ -10190,10 +10117,8 @@ DamageInfo Unit::strike(Unit* pVictim, WeaponDamageType weaponType, SpellInfo co
         }
 
         // Rune strike
-#if VERSION_STRING > TBC
         if (pVictim->isPlayer() && pVictim->getClass() == DEATHKNIGHT) // omg! dirty hack!
             pVictim->castSpell(pVictim, 56817, true);
-#endif
 
         pVictim->addAuraStateAndAuras(AURASTATE_FLAG_DODGE_BLOCK_PARRY);
         if (!sEventMgr.HasEvent(pVictim, EVENT_DODGE_BLOCK_FLAG_EXPIRE))
@@ -10213,11 +10138,9 @@ DamageInfo Unit::strike(Unit* pVictim, WeaponDamageType weaponType, SpellInfo co
 
         if (pVictim->isPlayer())
         {
-#if VERSION_STRING > TBC
             // Rune strike
             if (pVictim->getClass() == DEATHKNIGHT) // omg! dirty hack!
                 pVictim->castSpell(pVictim, 56817, true);
-#endif
 
             pVictim->addAuraStateAndAuras(AURASTATE_FLAG_PARRY); // SB@L: Enables spells requiring parry
             if (!sEventMgr.HasEvent(pVictim, EVENT_PARRY_FLAG_EXPIRE))
@@ -10365,11 +10288,9 @@ DamageInfo Unit::strike(Unit* pVictim, WeaponDamageType weaponType, SpellInfo co
                 }
             }
 
-#if VERSION_STRING < Cata
             //pet happiness state dmg modifier
             if (isPet() && static_cast<Pet*>(this)->isHunterPet())
                 dmg.fullDamage = (dmg.fullDamage <= 0) ? 0 : Util::float2int32(dmg.fullDamage * static_cast<Pet*>(this)->getHappinessDamageMod());
-#endif
 
             if (dmg.fullDamage < 0)
                 dmg.fullDamage = 0;
@@ -10476,11 +10397,9 @@ DamageInfo Unit::strike(Unit* pVictim, WeaponDamageType weaponType, SpellInfo co
                 if (pVictim->isPlayer())
                 {
                     //Resilience is a special new rating which was created to reduce the effects of critical hits against your character.
-#if VERSION_STRING >= Cata
-                    float dmg_reduction_pct = 2.0f * static_cast<Player*>(pVictim)->calcRating(CR_RESILIENCE_CRIT_TAKEN) / 100.0f;
-#else
-                    float dmg_reduction_pct = 2.0f * static_cast<Player*>(pVictim)->calcRating(CR_CRIT_TAKEN_MELEE) / 100.0f;
-#endif
+                    float dmg_reduction_pct = WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata) ?
+                        2.0f * static_cast<Player*>(pVictim)->calcRating(CR_RESILIENCE_CRIT_TAKEN) / 100.0f :
+                        2.0f * static_cast<Player*>(pVictim)->calcRating(CR_CRIT_TAKEN_MELEE) / 100.0f;
                     if (dmg_reduction_pct > 1.0f)
                         dmg_reduction_pct = 1.0f; //we cannot resist more then he is criticalling us, there is no point of the critical then :P
                     dmg.fullDamage = Util::float2int32(dmg.fullDamage - dmg.fullDamage * dmg_reduction_pct);
@@ -11067,12 +10986,10 @@ uint32_t Unit::handleProc(uint32_t flag, Unit* victim, SpellInfo const* CastingS
                 uint32_t weaponSpeed = 2000;
                 if (plr->isInFeralForm())
                 {
-#if VERSION_STRING > Classic
                     // Get shapeshift form's attack speed
                     const auto form = sSpellShapeshiftFormStore.lookupEntry(plr->getShapeShiftForm());
                     if (form != nullptr && form->attackSpeed != 0)
                         weaponSpeed = form->attackSpeed;
-#endif
                 }
                 else
                 {
@@ -11129,7 +11046,6 @@ uint32_t Unit::handleProc(uint32_t flag, Unit* victim, SpellInfo const* CastingS
         // MIT End
         // APGL Start
 
-#if VERSION_STRING >= TBC
         // SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE
         for (uint8_t i = 0; i < 3; ++i)
         {
@@ -11140,7 +11056,6 @@ uint32_t Unit::handleProc(uint32_t flag, Unit* victim, SpellInfo const* CastingS
                 spell_proc->doEffect(victim, CastingSpell, flag, damageInfo.realDamage, damageInfo.absorbedDamage, damageInfo.weaponType);
             }
         }
-#endif
 
         // give spell_proc a chance to handle the effect
         const auto scriptResult = sScriptMgr.callScriptedSpellProcDoEffect(spell_proc, victim, CastingSpell, damageInfo);
@@ -12384,7 +12299,6 @@ uint32_t Unit::handleProc(uint32_t flag, Unit* victim, SpellInfo const* CastingS
                 }
             }
             break;
-#if VERSION_STRING <= WotLK
             //warlock - Aftermath
             case 18118:
             {
@@ -12407,7 +12321,6 @@ uint32_t Unit::handleProc(uint32_t flag, Unit* victim, SpellInfo const* CastingS
                     continue;
             }
             break;
-#endif
             //warlock - Nether Protection
             case 30300:
             {

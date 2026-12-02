@@ -216,9 +216,7 @@ using Version::PlayerField;
 
 using namespace AscEmu::Packets;
 
-#if VERSION_STRING == Dragonflight || VERSION_STRING == TheWarWithin || VERSION_STRING >= Midnight
 static uint32_t getInitialSpecialization(uint8_t playerClass);
-#endif
 
 namespace
 {
@@ -317,12 +315,13 @@ Player::Player(uint32_t guid) :
     setObjectType(TYPEID_PLAYER);
     setGuidLow(guid);
 
-#if VERSION_STRING >= WotLK
-    setRuneRegen(0, 0.100000f);
-    setRuneRegen(1, 0.100000f);
-    setRuneRegen(2, 0.100000f);
-    setRuneRegen(3, 0.100000f);
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+    {
+        setRuneRegen(0, 0.100000f);
+        setRuneRegen(1, 0.100000f);
+        setRuneRegen(2, 0.100000f);
+        setRuneRegen(3, 0.100000f);
+    }
 
     m_playerControler = this;
 
@@ -655,17 +654,18 @@ void Player::onPreAttachToWorld()
         }
     }
 
-#if VERSION_STRING == Dragonflight || VERSION_STRING == TheWarWithin || VERSION_STRING >= Midnight
-    // a character without a chosen specialization logs in with the initial one of its class
-    if (getActiveSpec().getSpecializationId() == 0)
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Dragonflight))
     {
-        if (const uint32_t initialSpecialization = getInitialSpecialization(static_cast<uint8_t>(getClass())))
+        // a character without a chosen specialization logs in with the initial one of its class
+        if (getActiveSpec().getSpecializationId() == 0)
         {
-            getActiveSpec().setSpecializationId(initialSpecialization);
-            setCurrentSpecId(initialSpecialization);
+            if (const uint32_t initialSpecialization = getInitialSpecialization(static_cast<uint8_t>(getClass())))
+            {
+                getActiveSpec().setSpecializationId(initialSpecialization);
+                setCurrentSpecId(initialSpecialization);
+            }
         }
     }
-#endif
 
     sendInitialLogonPackets();
 #if VERSION_STRING > TBC
@@ -677,9 +677,8 @@ void Player::onPreAttachToWorld()
     updateRageRegeneration(true);
     updateFocusRegeneration(true);
     updateEnergyRegeneration(true);
-#if VERSION_STRING >= WotLK
-    updateRunicPowerRegeneration(true);
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        updateRunicPowerRegeneration(true);
 
     m_beingPushed = true;
 
@@ -782,18 +781,22 @@ void Player::onAttachToWorld()
             setMaxPower(POWER_TYPE_ENERGY, 100);
             setPower(POWER_TYPE_ENERGY, 100);
             break;
-#if VERSION_STRING >= WotLK
         case DEATHKNIGHT:
             setMaxPower(POWER_TYPE_RUNES, 8);
             setMaxPower(POWER_TYPE_RUNIC_POWER, 1000);
             setPower(POWER_TYPE_RUNES, 8);
             break;
-#endif
-#if VERSION_STRING >= Cata
         case HUNTER:
-            setPower(POWER_TYPE_FOCUS, 0);
-            setMaxPower(POWER_TYPE_FOCUS, 100);
-#endif
+            if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            {
+                setPower(POWER_TYPE_FOCUS, 0);
+                setMaxPower(POWER_TYPE_FOCUS, 100);
+            }
+            else
+            {
+                setPower(POWER_TYPE_MANA, getMaxPower(POWER_TYPE_MANA));
+            }
+            break;
         default:
             setPower(POWER_TYPE_MANA, getMaxPower(POWER_TYPE_MANA));
             break;
@@ -917,17 +920,15 @@ void Player::setPlayerFlags(uint32_t flags)
 {
     setField<uint32_t>(PlayerField::PlayerFlags, flags);
 
-#if VERSION_STRING == TBC
     // TODO Fix this later
-    return;
-#else
+    if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        return;
 
     // Update player flags also to group
     if (!IsInWorld() || getGroup() == nullptr)
         return;
 
     addGroupUpdateFlag(GROUP_UPDATE_FLAG_STATUS);
-#endif
 }
 
 void Player::addPlayerFlags(uint32_t flags) { setPlayerFlags(getPlayerFlags() | flags); }
@@ -2802,9 +2803,7 @@ void Player::applyLevelInfo(uint32_t newLevel)
         setPower(POWER_TYPE_MANA, getMaxPower(POWER_TYPE_MANA));
         setPower(POWER_TYPE_FOCUS, getMaxPower(POWER_TYPE_FOCUS));
         setPower(POWER_TYPE_ENERGY, getMaxPower(POWER_TYPE_ENERGY));
-#if VERSION_STRING >= WotLK
         setPower(POWER_TYPE_RUNES, getMaxPower(POWER_TYPE_RUNES));
-#endif
 
         sendLevelupInfoPacket(
             newLevel,
@@ -2817,10 +2816,9 @@ void Player::applyLevelInfo(uint32_t newLevel)
             m_levelInfo->Stat[STAT_SPIRIT] - previousLevelInfo->Stat[STAT_SPIRIT]);
     }
 
-#if VERSION_STRING >= TBC
     // Classic does not have any level dependant flight paths
-    initTaxiNodesForLevel();
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_TBC))
+        initTaxiNodesForLevel();
 
     updateSkillMaximumValues();
 
@@ -2831,9 +2829,8 @@ void Player::applyLevelInfo(uint32_t newLevel)
 
     m_playerInfo->lastLevel = previousLevel;
 
-#if VERSION_STRING >= WotLK
     updateGlyphs();
-#endif
+
     updateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_LEVEL);
     startAchievementCriteria(Achievements::StartReachLevel, getLevel());
 
@@ -3717,42 +3714,43 @@ void Player::setInitialPlayerData()
         {
             setMaxPower(POWER_TYPE_RAGE, 1000);
         } break;
-#if VERSION_STRING >= Cata
         case HUNTER:
         {
-            setMaxPower(POWER_TYPE_FOCUS, 100);
+            if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+                setMaxPower(POWER_TYPE_FOCUS, 100);
+            else
+                setMaxPower(POWER_TYPE_MANA, getBaseMana());
         } break;
-#endif
         case ROGUE:
         {
             setMaxPower(POWER_TYPE_ENERGY, 100);
         } break;
-#if VERSION_STRING >= WotLK
         case DEATHKNIGHT:
         {
             setMaxPower(POWER_TYPE_RUNES, 8);
             setMaxPower(POWER_TYPE_RUNIC_POWER, 1000);
         } break;
-#endif
         default:
         {
-#if VERSION_STRING >= Cata
-            // Another switch case to set secondary powers
-            switch (getClass())
+            if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
             {
-                case PALADIN:
-                    setMaxPower(POWER_TYPE_HOLY_POWER, 3);
-                    break;
-                case WARLOCK:
-                    setMaxPower(POWER_TYPE_SOUL_SHARDS, 3);
-                    break;
-                case DRUID:
-                    setMaxPower(POWER_TYPE_ECLIPSE, 100);
-                    break;
-                default:
-                    break;
+                // Another switch case to set secondary powers
+                switch (getClass())
+                {
+                    case PALADIN:
+                        setMaxPower(POWER_TYPE_HOLY_POWER, 3);
+                        break;
+                    case WARLOCK:
+                        setMaxPower(POWER_TYPE_SOUL_SHARDS, 3);
+                        break;
+                    case DRUID:
+                        setMaxPower(POWER_TYPE_ECLIPSE, 100);
+                        break;
+                    default:
+                        break;
+                }
             }
-#endif
+
             setMaxPower(POWER_TYPE_MANA, getBaseMana());
         } break;
     }
@@ -3780,22 +3778,16 @@ void Player::setInitialPlayerData()
     setParryPercentage(0.0f);
     setMeleeCritPercentage(0.0f);
     setRangedCritPercentage(0.0f);
-#if VERSION_STRING >= TBC
     setExpertise(0);
     setOffHandExpertise(0);
     setOffHandCritPercentage(0.0f);
     setShieldBlock(0);
-#endif
-#if VERSION_STRING >= WotLK
     setShieldBlockCritPercentage(0.0f);
-#endif
 
-#if VERSION_STRING >= TBC
     setModHealingDone(0);
 
     setModTargetResistance(0);
     setModTargetPhysicalResistance(0);
-#endif
 
     setModCastSpeed(1.0f);
 
@@ -3805,21 +3797,18 @@ void Player::setInitialPlayerData()
         setModDamageDoneNegative(i, 0);
         setModDamageDonePct(1.0f, i);
 
-#if VERSION_STRING >= TBC
         setSpellCritPercentage(i, 0.0f);
-#endif
+
         setResistance(i, 0);
 
         setPowerCostModifier(i, 0);
         setPowerCostMultiplier(i, 0.0f);
     }
 
-#if VERSION_STRING >= WotLK
     for (uint8_t i = 0; i < Version::fieldCount(PlayerField::NoReagentCost); ++i)
     {
         setNoReagentCost(i, 0);
     }
-#endif
 
     for (uint8_t i = 0; i < getMaxPlayerCombatRatings(); ++i)
         setCombatRating(i, 0);
@@ -3835,11 +3824,10 @@ void Player::setInitialPlayerData()
     setMaxLevel(worldConfig.player.playerLevelCap);
 
     addUnitFlags(UNIT_FLAG_PVP_ATTACKABLE);
-#if VERSION_STRING == TBC
-    setPositiveAuraLimit(POS_AURA_LIMIT_PVP_ATTACKABLE);
-#elif VERSION_STRING >= WotLK
-    addUnitFlags2(UNIT_FLAG2_ENABLE_POWER_REGEN);
-#endif
+    if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        setPositiveAuraLimit(POS_AURA_LIMIT_PVP_ATTACKABLE);
+    else if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        addUnitFlags2(UNIT_FLAG2_ENABLE_POWER_REGEN);
 
     // Set current health and power after stats are loaded
     setHealth(getMaxHealth());
@@ -3847,10 +3835,8 @@ void Player::setInitialPlayerData()
     setPower(POWER_TYPE_RAGE, 0);
     setPower(POWER_TYPE_FOCUS, getMaxPower(POWER_TYPE_FOCUS));
     setPower(POWER_TYPE_ENERGY, getMaxPower(POWER_TYPE_ENERGY));
-#if VERSION_STRING >= WotLK
     setPower(POWER_TYPE_RUNES, getMaxPower(POWER_TYPE_RUNES));
     setPower(POWER_TYPE_RUNIC_POWER, 0);
-#endif
 }
 
 void Player::regeneratePlayerPowers(uint16_t diff)
@@ -4295,11 +4281,10 @@ void Player::sendAvailSpells(WDB::Structures::SpellShapeshiftFormEntry const* sh
         SmsgPetActionsArray actions{};
         for (uint8_t i = 0; i < 8; ++i)
         {
-#if VERSION_STRING >= TBC
-            actions[i] = packPetActionButtonData(shapeshiftFormEntry->spells[i], PET_SPELL_STATE_DEFAULT);
-#else
-            actions[i] = 0;
-#endif
+            if (WoW::isServerExpansionAtLeast(WoW::Expansion::_TBC))
+                actions[i] = packPetActionButtonData(shapeshiftFormEntry->spells[i], PET_SPELL_STATE_DEFAULT);
+            else
+                actions[i] = 0;
         }
         actions[8] = 0;
         actions[9] = 0;
@@ -4324,9 +4309,15 @@ bool Player::isInFeralForm()
     return (s == FORM_BEAR || s == FORM_DIREBEAR || s == FORM_CAT);     //Shady: actually ghostwolf form doesn't use weapon too.
 }
 
-#if VERSION_STRING >= TBC
 bool Player::isInDisallowedMountForm() const
 {
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+    {
+        auto form = UnitBytes_ShapeshiftForm(getShapeShiftForm());
+        return form != FORM_NORMAL && form != FORM_BATTLESTANCE && form != FORM_BERSERKERSTANCE && form != FORM_DEFENSIVESTANCE &&
+            form != FORM_SHADOW && form != FORM_STEALTH;
+    }
+
     if (auto form = UnitBytes_ShapeshiftForm(getShapeShiftForm()))
     {
         WDB::Structures::SpellShapeshiftFormEntry const* shapeshift = sSpellShapeshiftFormStore.lookupEntry(form);
@@ -4357,14 +4348,6 @@ bool Player::isInDisallowedMountForm() const
 
     return false;
 }
-#else
-bool Player::isInDisallowedMountForm() const
-{
-    auto form = UnitBytes_ShapeshiftForm(getShapeShiftForm());
-    return form != FORM_NORMAL && form != FORM_BATTLESTANCE && form != FORM_BERSERKERSTANCE && form != FORM_DEFENSIVESTANCE &&
-        form != FORM_SHADOW && form != FORM_STEALTH;
-}
-#endif
 
 void Player::updateAutoRepeatSpell()
 {
@@ -4412,9 +4395,9 @@ void Player::updateAutoRepeatSpell()
 
 bool Player::canUseFlyingMountHere()
 {
-#if VERSION_STRING == Classic
-    return false;
-#else
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+        return false;
+
     auto areaEntry = GetArea();
     if (areaEntry == nullptr)
         // If area is null, try finding any area from the zone with zone id
@@ -4458,7 +4441,6 @@ bool Player::canUseFlyingMountHere()
             return false;
     }
     return true;
-#endif
 }
 
 bool Player::canDualWield2H() const
@@ -4555,7 +4537,6 @@ void Player::addSpellCooldown(SpellInfo const* spellInfo, Item const* itemCaster
     // SPELL_AURA_MOD_SPELL_CATEGORY_COOLDOWN: sum of all active auras reducing this spell's category.
     // Applies to both the category cooldown and the plain cooldown of any spell that has a category.
     int32_t categoryCooldownMod = 0;
-#if VERSION_STRING >= Cata
     if (spellInfo->getCategory() > 0)
     {
         for (auto const* aurEff : getAuraEffectList(SPELL_AURA_MOD_CATEGORY_COOLDOWN))
@@ -4564,7 +4545,6 @@ void Player::addSpellCooldown(SpellInfo const* spellInfo, Item const* itemCaster
                 categoryCooldownMod += aurEff->getEffectDamage();
         }
     }
-#endif
 
     // Set category cooldown
     int32_t spellCategoryCooldown = static_cast<int32_t>(spellInfo->getCategoryRecoveryTime());
@@ -4670,7 +4650,6 @@ void Player::sendSpellCategoryCooldowns() const
 {
     std::vector<SpellCategoryCooldownEntry> entries;
 
-#if VERSION_STRING >= Cata
     for (auto const* aurEff : getAuraEffectList(SPELL_AURA_MOD_CATEGORY_COOLDOWN))
     {
         const uint32_t category = static_cast<uint32_t>(aurEff->getEffectMiscValue());
@@ -4685,7 +4664,6 @@ void Player::sendSpellCategoryCooldowns() const
         else
             itr->modCooldown -= aurEff->getEffectDamage();
     }
-#endif
 
     if (m_session == nullptr)
         return;
@@ -5049,16 +5027,18 @@ void Player::addSkillLine(uint16_t skillLine, uint16_t currentValue, uint16_t ma
 
     const auto onLearnedNewSkill = [&](uint16_t curVal, [[maybe_unused]] uint16_t skillStep, bool isPrimaryProfession) -> void
     {
-#if VERSION_STRING >= Cata
-        // Profession skill line
-        if (isPrimaryProfession)
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
         {
-            if (getProfessionSkillLine(0) == 0 && getProfessionSkillLine(1) != skillLine)
-                setProfessionSkillLine(0, skillLine);
-            else if (getProfessionSkillLine(1) == 0 && getProfessionSkillLine(0) != skillLine)
-                setProfessionSkillLine(1, skillLine);
+            // Profession skill line
+            if (isPrimaryProfession)
+            {
+                if (getProfessionSkillLine(0) == 0 && getProfessionSkillLine(1) != skillLine)
+                    setProfessionSkillLine(0, skillLine);
+                else if (getProfessionSkillLine(1) == 0 && getProfessionSkillLine(0) != skillLine)
+                    setProfessionSkillLine(1, skillLine);
+            }
         }
-#endif
+
         // Set profession points
         if (isPrimaryProfession)
             modFreePrimaryProfessionPoints(-1);
@@ -5077,10 +5057,7 @@ void Player::addSkillLine(uint16_t skillLine, uint16_t currentValue, uint16_t ma
 
                 if (aurEff->getAuraEffectType() != SPELL_AURA_MOD_SKILL &&
                     aurEff->getAuraEffectType() != SPELL_AURA_MOD_SKILL_TALENT
-#if VERSION_STRING >= TBC
-                    && aurEff->getAuraEffectType() != SPELL_AURA_MOD_ALL_WEAPON_SKILLS
-#endif
-                    )
+                    && aurEff->getAuraEffectType() != SPELL_AURA_MOD_ALL_WEAPON_SKILLS)
                     continue;
 
                 const auto effType = aurEff->getAuraEffectType();
@@ -5345,23 +5322,28 @@ void Player::removeSkillLine(uint16_t skillLine)
     if (itr->second.Skill->type == SKILL_TYPE_PROFESSION)
         modFreePrimaryProfessionPoints(1);
 
-#if VERSION_STRING >= Cata
-    // Clear profession skill line
-    if (getProfessionSkillLine(0) == itr->second.Skill->id)
-        setProfessionSkillLine(0, 0);
-    else if (getProfessionSkillLine(1) == itr->second.Skill->id)
-        setProfessionSkillLine(1, 0);
-
-    // Since cata, profession skills are never actually removed, they are only "deactivated"
-    if (itr->second.Skill->type == SKILL_TYPE_PROFESSION || itr->second.Skill->type == SKILL_TYPE_SECONDARY)
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
     {
-        itr->second.MaximumValue = 75;
-        itr->second.CurrentValue = 0;
-        itr->second.TemporaryBonusValue = 0;
-        itr->second.PermanentBonusValue = 0;
+        // Clear profession skill line
+        if (getProfessionSkillLine(0) == itr->second.Skill->id)
+            setProfessionSkillLine(0, 0);
+        else if (getProfessionSkillLine(1) == itr->second.Skill->id)
+            setProfessionSkillLine(1, 0);
+
+        // Since cata, profession skills are never actually removed, they are only "deactivated"
+        if (itr->second.Skill->type == SKILL_TYPE_PROFESSION || itr->second.Skill->type == SKILL_TYPE_SECONDARY)
+        {
+            itr->second.MaximumValue = 75;
+            itr->second.CurrentValue = 0;
+            itr->second.TemporaryBonusValue = 0;
+            itr->second.PermanentBonusValue = 0;
+        }
+        else
+        {
+            m_skills.erase(itr);
+        }
     }
     else
-#endif
     {
         m_skills.erase(itr);
     }
@@ -5455,9 +5437,11 @@ float Player::getSkillUpChance(uint16_t id)
     return itr->second.GetSkillUpChance();
 }
 
-#if VERSION_STRING >= Cata
 void Player::setInitialPlayerProfessions()
 {
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+        return;
+
     // expansion lines known (own client data or the skill_line table): every profession line incl. the expansion lines and the secondary professions, the trainer frame looks all of them up
     if (WoW::hasOwnClientData(WoW::getServerExpansion()) || !sSkillLineChildren.empty())
     {
@@ -5481,11 +5465,14 @@ void Player::setInitialPlayerProfessions()
     }
 
     // Since cata player must have profession skills initialized even if the player does not have them
-#if VERSION_STRING == Cata
-    for (uint16_t skillId = SKILL_FROST; skillId != SKILL_PET_HYDRA; ++skillId)
-#elif VERSION_STRING >= Mop
-    for (uint16_t skillId = SKILL_SWORDS; skillId != SKILL_DIREHORN; ++skillId)
-#endif
+    const uint16_t skillStart = WoW::isServerExpansion(WoW::Expansion::_Cata) ?
+        SKILL_FROST :
+        SKILL_SWORDS;
+    const uint16_t skillEnd = WoW::isServerExpansion(WoW::Expansion::_Cata) ?
+        SKILL_PET_HYDRA :
+        SKILL_DIREHORN;
+
+    for (uint16_t skillId = skillStart; skillId != skillEnd; ++skillId)
     {
         const auto skillLine = sSkillLineStore.lookupEntry(skillId);
         if (skillLine == nullptr)
@@ -5498,7 +5485,6 @@ void Player::setInitialPlayerProfessions()
             addSkillLine(skillId, 0, 0, false, true);
     }
 }
-#endif
 
 uint32_t Player::getArmorProficiency() const
 {
@@ -5581,72 +5567,68 @@ void Player::applyItemProficienciesFromSpell(SpellInfo const* spellInfo, bool ap
     }
 }
 
-#ifdef FT_GLYPHS
 void Player::updateGlyphs()
 {
-#if VERSION_STRING == WotLK
-    for (uint32_t i = 0; i < sGlyphSlotStore.getNumRows(); ++i)
-    {
-        const auto glyphSlot = sGlyphSlotStore.lookupEntry(i);
-        if (glyphSlot == nullptr)
-            continue;
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return;
 
-        if (glyphSlot->Slot > 0)
-            setGlyphSlot(static_cast<uint16_t>(glyphSlot->Slot - 1), glyphSlot->Id);
-    }
-#elif VERSION_STRING >= Mop
-    uint16_t slot = 0;
-    for (uint32_t i = 0; i < sGlyphSlotStore.getNumRows() && slot < Version::fieldCount(PlayerField::FieldGlyphSlots); ++i)
+    if (WoW::isServerExpansion(WoW::Expansion::_WotLK))
     {
-        const auto glyphSlot = sGlyphSlotStore.lookupEntry(i);
-        if (glyphSlot != nullptr)
-            setGlyphSlot(slot++, glyphSlot->Id);
+        for (uint32_t i = 0; i < sGlyphSlotStore.getNumRows(); ++i)
+        {
+            const auto glyphSlot = sGlyphSlotStore.lookupEntry(i);
+            if (glyphSlot != nullptr && glyphSlot->Slot > 0)
+                setGlyphSlot(static_cast<uint16_t>(glyphSlot->Slot - 1), glyphSlot->Id);
+        }
     }
-#else
-    uint16_t slot = 0;
-    for (uint32_t i = 0; i < sGlyphSlotStore.getNumRows(); ++i)
+    else // Cata+
     {
-        const auto glyphSlot = sGlyphSlotStore.lookupEntry(i);
-        if (glyphSlot != nullptr)
-            setGlyphSlot(slot++, glyphSlot->Id);
+        uint16_t slot = 0;
+        for (uint32_t i = 0; i < sGlyphSlotStore.getNumRows() && slot < Version::fieldCount(PlayerField::FieldGlyphSlots); ++i)
+        {
+            const auto glyphSlot = sGlyphSlotStore.lookupEntry(i);
+            if (glyphSlot != nullptr)
+                setGlyphSlot(slot++, glyphSlot->Id);
+        }
     }
-#endif
 
     uint32_t slotMask = 0;
+    const auto level = getLevel();
 
-#if VERSION_STRING == WotLK
-    const auto level = getLevel();
-    if (level >= 15)
-        slotMask |= (GS_MASK_1 | GS_MASK_2);
-    if (level >= 30)
-        slotMask |= GS_MASK_3;
-    if (level >= 50)
-        slotMask |= GS_MASK_4;
-    if (level >= 70)
-        slotMask |= GS_MASK_5;
-    if (level >= 80)
-        slotMask |= GS_MASK_6;
-#elif VERSION_STRING == Cata
-    const auto level = getLevel();
-    if (level >= 25)
-        slotMask |= GS_MASK_LEVEL_25;
-    if (level >= 50)
-        slotMask |= GS_MASK_LEVEL_50;
-    if (level >= 75)
-        slotMask |= GS_MASK_LEVEL_75;
-#elif VERSION_STRING >= Mop
-    const auto level = getLevel();
-    if (level >= 25)
-        slotMask |= GS_MASK_LEVEL_25;
-    if (level >= 50)
-        slotMask |= GS_MASK_LEVEL_50;
-    if (level >= 75)
-        slotMask |= GS_MASK_LEVEL_75;
-#endif
+    if (WoW::isServerExpansion(WoW::Expansion::_WotLK))
+    {
+        if (level >= 15)
+            slotMask |= (WOTLK_GS_MASK_1 | WOTLK_GS_MASK_2);
+        if (level >= 30)
+            slotMask |= WOTLK_GS_MASK_3;
+        if (level >= 50)
+            slotMask |= WOTLK_GS_MASK_4;
+        if (level >= 70)
+            slotMask |= WOTLK_GS_MASK_5;
+        if (level >= 80)
+            slotMask |= WOTLK_GS_MASK_6;
+    }
+    else if (WoW::isServerExpansion(WoW::Expansion::_Cata))
+    {
+        if (level >= 25)
+            slotMask |= CATA_GS_MASK_LEVEL_25;
+        if (level >= 50)
+            slotMask |= CATA_GS_MASK_LEVEL_50;
+        if (level >= 75)
+            slotMask |= CATA_GS_MASK_LEVEL_75;
+    }
+    else // Mop+
+    {
+        if (level >= 25)
+            slotMask |= MOP_GS_MASK_LEVEL_25;
+        if (level >= 50)
+            slotMask |= MOP_GS_MASK_LEVEL_50;
+        if (level >= 75)
+            slotMask |= MOP_GS_MASK_LEVEL_75;
+    }
 
     setGlyphsEnabled(slotMask);
 }
-#endif
 
 uint64_t Player::getComboPointTarget() const
 {
@@ -5973,11 +5955,9 @@ bool Player::_removeSpell(uint32_t spellId, bool moveToDeleted, bool silently/* 
                 if (const auto triggerSpellId = spellInfo->getEffectTriggerSpell(i))
                     removeAllAurasById(triggerSpellId, getGuid());
                 break;
-#if VERSION_STRING >= WotLK
             case SPELL_EFFECT_DUAL_WIELD_2H:
                 setDualWield2H(false);
                 break;
-#endif
             default:
                 break;
         }
@@ -6106,47 +6086,50 @@ void Player::_updateSkillBonusFields(const PlayerSkillFieldPosition fieldPositio
 // Talents
 void Player::learnTalent(uint32_t talentId, uint32_t talentRank)
 {
-#if VERSION_STRING >= Mop
-    auto talentInfo = sTalentStore.lookupEntry(talentId);
-    if (talentInfo == nullptr)
-        return;
-
-    uint32_t maxTalentRow = getField<uint32_t>(PlayerField::MaxTalentTiers);
-
-    if (talentInfo->playerClass != getClass())
-        return;
-
-    if (talentInfo->row > maxTalentRow)
-        return;
-
-    // Check if player has already a spell in column
-    for (uint32_t i = 0; i < sTalentStore.getNumRows(); ++i)
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop))
     {
-        if (auto talent = sTalentStore.lookupEntry(i))
+        auto talentInfo = sTalentStore.lookupEntry(talentId);
+        if (talentInfo == nullptr)
+            return;
+
+        uint32_t maxTalentRow = getField<uint32_t>(PlayerField::MaxTalentTiers);
+
+        if (talentInfo->playerClass != getClass())
+            return;
+
+        if (talentInfo->row > maxTalentRow)
+            return;
+
+        // Check if player has already a spell in column
+        for (uint32_t i = 0; i < sTalentStore.getNumRows(); ++i)
         {
-            if (talentInfo->row == talent->row && hasSpell(talent->spellId))
-                return;
+            if (auto talent = sTalentStore.lookupEntry(i))
+            {
+                if (talentInfo->row == talent->row && hasSpell(talent->spellId))
+                    return;
+            }
         }
+
+        uint32_t spellId = talentInfo->spellId;
+        if (spellId == 0)
+            return;
+
+        // Check if player already has the talent spell
+        if (hasSpell(spellId))
+            return;
+
+        const auto spellInfo = sSpellMgr.getSpellInfo(spellId);
+        if (spellInfo == nullptr)
+            return;
+
+        _addSpell(spellId, 0, false);
+
+        // Add the new talent to player talent map
+        getActiveSpec().addTalent(talentId, static_cast<uint8_t>(talentRank));
+
+        return;
     }
 
-    uint32_t spellId = talentInfo->spellId;
-    if (spellId == 0)
-        return;
-
-    // Check if player already has the talent spell
-    if (hasSpell(spellId))
-        return;
-
-    const auto spellInfo = sSpellMgr.getSpellInfo(spellId);
-    if (spellInfo == nullptr)
-        return;
-
-    _addSpell(spellId, 0, false);
-
-    // Add the new talent to player talent map
-    getActiveSpec().addTalent(talentId, static_cast<uint8_t>(talentRank));
-
-#else // < Mop
     auto curTalentPoints = getActiveSpec().getTalentPoints();
     if (curTalentPoints == 0)
         return;
@@ -6177,21 +6160,22 @@ void Player::learnTalent(uint32_t talentId, uint32_t talentRank)
     if (talentTreeInfo == nullptr || !(getClassMask() & talentTreeInfo->ClassMask))
         return;
 
-#if VERSION_STRING >= Cata
-    // Check if enough talent points are spent in the primary talent tree before unlocking other trees
-    if (talentInfo->talentTree != m_FirstTalentTreeLock && m_FirstTalentTreeLock != 0)
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
     {
-        auto pointsUsed = 0;
-        for (const auto& rank : getActiveSpec().getTalents() | std::views::values)
+        // Check if enough talent points are spent in the primary talent tree before unlocking other trees
+        if (talentInfo->talentTree != m_FirstTalentTreeLock && m_FirstTalentTreeLock != 0)
         {
-            pointsUsed += rank + 1;
-        }
+            auto pointsUsed = 0;
+            for (const auto& rank : getActiveSpec().getTalents() | std::views::values)
+            {
+                pointsUsed += rank + 1;
+            }
 
-        // You need to spent 31 points in the primary tree before you're able to unlock other trees
-        if (pointsUsed < 31)
-            return;
+            // You need to spent 31 points in the primary tree before you're able to unlock other trees
+            if (pointsUsed < 31)
+                return;
+        }
     }
-#endif
 
     // Check if talent requires another talent
     if (talentInfo->dependsOn > 0)
@@ -6280,27 +6264,26 @@ void Player::learnTalent(uint32_t talentId, uint32_t talentRank)
 
     _addSpell(spellId, 0, isMultiRankTalent);
 
-#if VERSION_STRING >= Cata
     // Set primary talent tree and lock others
-    if (m_FirstTalentTreeLock == 0)
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata) && m_FirstTalentTreeLock == 0)
     {
         m_FirstTalentTreeLock = talentInfo->talentTree;
         // TODO: learning Mastery and spec spells
         // also need to handle them in talent reset
     }
-#endif
 
     // Add the new talent to player talent map
     getActiveSpec().addTalent(talentId, static_cast<uint8_t>(talentRank));
     setTalentPoints(curTalentPoints - requiredTalentPoints, false);
-#endif
 }
 
-#if VERSION_STRING == Dragonflight || VERSION_STRING == TheWarWithin || VERSION_STRING >= Midnight
 // 10.x and 11.x: every class has an initial specialization (ChrSpecialization order index 4) a character carries until
 // a specialization is chosen; the client shows no talents and fails its spec checks without one
 static uint32_t getInitialSpecialization(uint8_t playerClass)
 {
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Dragonflight))
+        return 0;
+
     switch (playerClass)
     {
         case 1:  return 1446;   // warrior
@@ -6319,14 +6302,15 @@ static uint32_t getInitialSpecialization(uint8_t playerClass)
         default: return 0;
     }
 }
-#endif
 
 uint32_t Player::getCurrentSpecId() const { return getField<uint32_t>(PlayerField::CurrentSpecId); }
 void Player::setCurrentSpecId(uint32_t specializationId) { setField<uint32_t>(PlayerField::CurrentSpecId, specializationId); }
 
-#if VERSION_STRING >= Mop
 void Player::setPrimaryTalentSpecialization(uint32_t specializationTabId)
 {
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop))
+        return;
+
     if (specializationTabId >= 4)
         return;
 
@@ -6346,11 +6330,12 @@ void Player::setPrimaryTalentSpecialization(uint32_t specializationTabId)
     sendTalentsInfo();
     saveToDB(false);
 }
-#endif
 
 void Player::resetTalents()
 {
-#if VERSION_STRING < Mop
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop))
+        return;
+
     // Loop through player's talents
     for (const auto& [talentId, rank] : getActiveSpec().getTalents())
     {
@@ -6373,7 +6358,6 @@ void Player::resetTalents()
 
     // Reset talent point amount
     setInitialTalentPoints(true);
-#endif
 }
 
 void Player::resetAllTalents()
@@ -6403,18 +6387,20 @@ void Player::setTalentPoints(uint32_t talentPoints, bool forBothSpecs /*= true*/
         getActiveSpec().setTalentPoints(talentPoints);
     else
     {
-#ifndef FT_DUAL_SPEC
-        getActiveSpec().setTalentPoints(talentPoints);
-#else
-        m_specs[SPEC_PRIMARY].setTalentPoints(talentPoints);
-        m_specs[SPEC_SECONDARY].setTalentPoints(talentPoints);
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        {
+            getActiveSpec().setTalentPoints(talentPoints);
+        }
+        else
+        {
+            m_specs[SPEC_PRIMARY].setTalentPoints(talentPoints);
+            m_specs[SPEC_SECONDARY].setTalentPoints(talentPoints);
+        }
     }
 
-#if VERSION_STRING < Cata
     // Send talent points also to client
-    setFreeTalentPoints(talentPoints);
-#endif
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+        setFreeTalentPoints(talentPoints);
 }
 
 void Player::addTalentPoints(uint32_t talentPoints, bool forBothSpecs /*= true*/)
@@ -6423,17 +6409,19 @@ void Player::addTalentPoints(uint32_t talentPoints, bool forBothSpecs /*= true*/
         setTalentPoints(getActiveSpec().getTalentPoints() + talentPoints);
     else
     {
-#ifndef FT_DUAL_SPEC
-        setTalentPoints(getActiveSpec().getTalentPoints() + talentPoints);
-#else
-        m_specs[SPEC_PRIMARY].setTalentPoints(m_specs[SPEC_PRIMARY].getTalentPoints() + talentPoints);
-        m_specs[SPEC_SECONDARY].setTalentPoints(m_specs[SPEC_SECONDARY].getTalentPoints() + talentPoints);
-
-#if VERSION_STRING < Cata
-        setFreeTalentPoints(getFreeTalentPoints() + talentPoints);
-#endif
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        {
+            setTalentPoints(getActiveSpec().getTalentPoints() + talentPoints);
+        }
+        else
+        {
+            m_specs[SPEC_PRIMARY].setTalentPoints(m_specs[SPEC_PRIMARY].getTalentPoints() + talentPoints);
+            m_specs[SPEC_SECONDARY].setTalentPoints(m_specs[SPEC_SECONDARY].getTalentPoints() + talentPoints);
+        }
     }
+
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+        setFreeTalentPoints(getFreeTalentPoints() + talentPoints);
 }
 
 void Player::setInitialTalentPoints(bool talentsResetted /*= false*/)
@@ -6446,15 +6434,16 @@ void Player::setInitialTalentPoints(bool talentsResetted /*= false*/)
 
     // Calculate initial talent points based on level
     uint32_t talentPoints = 0;
-#if VERSION_STRING >= Cata
-    auto talentPointsAtLevel = sNumTalentsAtLevel.lookupEntry(getLevel());
-    if (talentPointsAtLevel != nullptr)
-        talentPoints = static_cast<uint32_t>(talentPointsAtLevel->talentPoints);
-#else
-    talentPoints = getLevel() - 9;
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+    {
+        if (auto talentPointsAtLevel = sNumTalentsAtLevel.lookupEntry(getLevel()))
+            talentPoints = static_cast<uint32_t>(talentPointsAtLevel->talentPoints);
+    }
+    else
+    {
+        talentPoints = getLevel() - 9;
+    }
 
-#ifdef FT_DEATH_KNIGHT
     if (getClass() == DEATHKNIGHT)
     {
         if (GetMapId() == 609)
@@ -6464,13 +6453,16 @@ void Player::setInitialTalentPoints(bool talentsResetted /*= false*/)
             // However if Death Knight is not in the instanced Ebon Hold, it is safe to assume that
             // the player has completed the DK starting quest chain and normal calculation can be used.
             uint32_t dkTalentPoints = 0;
-#if VERSION_STRING >= Cata
-            auto dkBaseTalentPoints = sNumTalentsAtLevel.lookupEntry(55);
-            if (dkBaseTalentPoints != nullptr)
-                dkTalentPoints = getLevel() < 55 ? 0 : talentPoints - static_cast<uint32_t>(dkBaseTalentPoints->talentPoints);
-#else
-            dkTalentPoints = getLevel() < 55 ? 0 : getLevel() - 55;
-#endif
+            if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            {
+                if (auto dkBaseTalentPoints = sNumTalentsAtLevel.lookupEntry(55))
+                    dkTalentPoints = getLevel() < 55 ? 0 : talentPoints - static_cast<uint32_t>(dkBaseTalentPoints->talentPoints);
+            }
+            else
+            {
+                dkTalentPoints = getLevel() < 55 ? 0 : getLevel() - 55;
+            }
+
             // Add talent points from quests
             dkTalentPoints += m_talentPointsFromQuests;
 
@@ -6481,7 +6473,6 @@ void Player::setInitialTalentPoints(bool talentsResetted /*= false*/)
         // Add extra talent points if any is set in config files
         talentPoints += worldConfig.player.deathKnightStartTalentPoints;
     }
-#endif
 
     // If player's level is increased, player's already spent talent points must be subtracted from initial talent points
     uint32_t usedTalentPoints = 0;
@@ -6879,9 +6870,12 @@ bool Player::hasItem(uint32_t itemId, uint32_t amount /*= 1*/, bool checkBankAls
     return getItemInterface()->GetItemCount(itemId, checkBankAlso) >= amount;
 }
 
-#if VERSION_STRING == WotLK
+#if VERSION_STRING < Cata
 void Player::calculateHeirloomBonus(ItemProperties const* proto, int16_t slot, bool apply)
 {
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return;
+
     WDB::Structures::ScalingStatDistributionEntry const* ssd = getScalingStatDistributionFor(*proto);
     WDB::Structures::ScalingStatValuesEntry const* ssvrow = getScalingStatValuesFor(*proto);
 
@@ -7134,18 +7128,18 @@ void Player::calculateHeirloomBonus(ItemProperties const* proto, int16_t slot, b
         }
     }
 }
-#endif
-
-#if VERSION_STRING > WotLK
+#else
 void Player::calculateHeirloomBonus(ItemProperties const* /*proto*/, int16_t /*slot*/, bool /*apply*/)
 {
     // Todo CATA/MOP
 }
 #endif
 
-#if VERSION_STRING > TBC
 WDB::Structures::ScalingStatDistributionEntry const* Player::getScalingStatDistributionFor(ItemProperties const& itemProto) const
 {
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return nullptr;
+
     if (!itemProto.ScalingStatsEntry)
         return nullptr;
 
@@ -7154,6 +7148,9 @@ WDB::Structures::ScalingStatDistributionEntry const* Player::getScalingStatDistr
 
 WDB::Structures::ScalingStatValuesEntry const* Player::getScalingStatValuesFor(ItemProperties const& itemProto) const
 {
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return nullptr;
+
     if (!itemProto.ScalingStatsFlag)
         return nullptr;
 
@@ -7165,7 +7162,6 @@ WDB::Structures::ScalingStatValuesEntry const* Player::getScalingStatValuesFor(I
     uint32_t const ssd_level = std::min(uint32_t(getLevel()), ssd->maxlevel);
     return sScalingStatValuesStore.lookupEntry(ssd_level);
 }
-#endif
 
 ItemInterface* Player::getItemInterface() const
 {
@@ -7635,10 +7631,8 @@ void Player::die(Unit* unitAttacker, uint32_t /*damage*/, uint32_t /*spellId*/)
 
     if (getClass() == WARRIOR)
         setPower(POWER_TYPE_RAGE, 0);
-#if VERSION_STRING == WotLK
     else if (getClass() == DEATHKNIGHT)
         setPower(POWER_TYPE_RUNIC_POWER, 0);
-#endif
 
     if (m_bg)
     {
@@ -7949,10 +7943,8 @@ void Player::repopRequest()
 
 void Player::repopAtGraveyard(float ox, float oy, float oz, uint32_t mapId)
 {
-#if VERSION_STRING >= WotLK
     if (hasAuraWithAuraEffect(SPELL_AURA_PREVENT_RESURRECTION))
         return;
-#endif
 
     bool first = true;
 
@@ -9998,13 +9990,16 @@ void Player::sendPartyKillLogPacket(uint64_t killedGuid)
 
 void Player::sendDestroyObjectPacket(uint64_t destroyedGuid)
 {
-#if VERSION_STRING >= WoD
-    // 6.x and 7.x have no destroy packet, the object leaves the range with the next object update
-    getUpdateMgr().pushOutOfRangeGuid(WoWGuid(destroyedGuid));
-#else
-    SmsgDestroyObject managedPacket(destroyedGuid);
-    m_session->sendManagedPacket(managedPacket);
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WoD))
+    {
+        // 6.x and 7.x have no destroy packet, the object leaves the range with the next object update
+        getUpdateMgr().pushOutOfRangeGuid(WoWGuid(destroyedGuid));
+    }
+    else
+    {
+        SmsgDestroyObject managedPacket(destroyedGuid);
+        m_session->sendManagedPacket(managedPacket);
+    }
 }
 
 void Player::sendEquipmentSetUseResultPacket(uint8_t result)
@@ -10198,22 +10193,24 @@ void Player::sendInitialWorldstates()
 
 bool Player::isPvpFlagSet() const
 {
-#if VERSION_STRING > TBC
-    return getPvpFlags() & PVP_STATE_FLAG_PVP;
-#else
-    return getUnitFlags() & UNIT_FLAG_PVP;
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return getPvpFlags() & PVP_STATE_FLAG_PVP;
+    else
+        return getUnitFlags() & UNIT_FLAG_PVP;
 }
 
 void Player::setPvpFlag()
 {
     stopPvPTimer();
-#if VERSION_STRING > TBC
-    addPvpFlags(PVP_STATE_FLAG_PVP);
-    addPlayerFlags(PLAYER_FLAG_PVP_TIMER);
-#else
-    addUnitFlags(UNIT_FLAG_PVP);
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+    {
+        addPvpFlags(PVP_STATE_FLAG_PVP);
+        addPlayerFlags(PLAYER_FLAG_PVP_TIMER);
+    }
+    else
+    {
+        addUnitFlags(UNIT_FLAG_PVP);
+    }
 
     getSummonInterface()->setPvPFlags(true);
 
@@ -10224,33 +10221,34 @@ void Player::setPvpFlag()
 void Player::removePvpFlag()
 {
     stopPvPTimer();
-#if VERSION_STRING > TBC
-    removePvpFlags(PVP_STATE_FLAG_PVP);
-    removePlayerFlags(PLAYER_FLAG_PVP_TIMER);
-#else
-    removeUnitFlags(UNIT_FLAG_PVP);
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+    {
+        removePvpFlags(PVP_STATE_FLAG_PVP);
+        removePlayerFlags(PLAYER_FLAG_PVP_TIMER);
+    }
+    else
+    {
+        removeUnitFlags(UNIT_FLAG_PVP);
+    }
 
     getSummonInterface()->setPvPFlags(false);
 }
 
 bool Player::isFfaPvpFlagSet() const
 {
-#if VERSION_STRING > TBC
-    return getPvpFlags() & PVP_STATE_FLAG_FFA_PVP;
-#else
-    return hasPlayerFlags(PLAYER_FLAG_FREE_FOR_ALL_PVP);
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return getPvpFlags() & PVP_STATE_FLAG_FFA_PVP;
+    else
+        return hasPlayerFlags(PLAYER_FLAG_FREE_FOR_ALL_PVP);
 }
 
 void Player::setFfaPvpFlag()
 {
     stopPvPTimer();
-#if VERSION_STRING > TBC
-    addPvpFlags(PVP_STATE_FLAG_FFA_PVP);
-#else
-    addPlayerFlags(PLAYER_FLAG_FREE_FOR_ALL_PVP);
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        addPvpFlags(PVP_STATE_FLAG_FFA_PVP);
+    else
+        addPlayerFlags(PLAYER_FLAG_FREE_FOR_ALL_PVP);
 
     getSummonInterface()->setFFAPvPFlags(true);
 }
@@ -10258,44 +10256,40 @@ void Player::setFfaPvpFlag()
 void Player::removeFfaPvpFlag()
 {
     stopPvPTimer();
-#if VERSION_STRING > TBC
-    removePvpFlags(PVP_STATE_FLAG_FFA_PVP);
-#else
-    removePlayerFlags(PLAYER_FLAG_FREE_FOR_ALL_PVP);
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        removePvpFlags(PVP_STATE_FLAG_FFA_PVP);
+    else
+        removePlayerFlags(PLAYER_FLAG_FREE_FOR_ALL_PVP);
 
     getSummonInterface()->setFFAPvPFlags(false);
 }
 
 bool Player::isSanctuaryFlagSet() const
 {
-#if VERSION_STRING > TBC
-    return getPvpFlags() & PVP_STATE_FLAG_SANCTUARY;
-#elif VERSION_STRING == TBC
-    return hasPlayerFlags(PLAYER_FLAG_SANCTUARY);
-#elif VERSION_STRING == Classic
-    return false;
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return getPvpFlags() & PVP_STATE_FLAG_SANCTUARY;
+    else if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        return hasPlayerFlags(PLAYER_FLAG_SANCTUARY);
+    else // Vanilla
+        return false;
 }
 
 void Player::setSanctuaryFlag()
 {
-#if VERSION_STRING > TBC
-    addPvpFlags(PVP_STATE_FLAG_SANCTUARY);
-#elif VERSION_STRING == TBC
-    addPlayerFlags(PLAYER_FLAG_SANCTUARY);
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        addPvpFlags(PVP_STATE_FLAG_SANCTUARY);
+    else if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        addPlayerFlags(PLAYER_FLAG_SANCTUARY);
 
     getSummonInterface()->setSanctuaryFlags(true);
 }
 
 void Player::removeSanctuaryFlag()
 {
-#if VERSION_STRING > TBC
-    removePvpFlags(PVP_STATE_FLAG_SANCTUARY);
-#elif VERSION_STRING == TBC
-    removePlayerFlags(PLAYER_FLAG_SANCTUARY);
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        removePvpFlags(PVP_STATE_FLAG_SANCTUARY);
+    else if (WoW::isServerExpansion(WoW::Expansion::_TBC))
+        removePlayerFlags(PLAYER_FLAG_SANCTUARY);
 
     getSummonInterface()->setSanctuaryFlags(false);
 }
@@ -12497,7 +12491,7 @@ bool Player::hasPetInSlot(uint8_t slot) const
 std::optional<uint8_t> Player::findFreeActivePetSlot() const
 {
     std::optional<uint8_t> foundSlot = std::nullopt;
-    for (uint8_t i = PET_SLOT_FIRST_ACTIVE_SLOT; i < PET_SLOT_MAX_ACTIVE_SLOT; ++i)
+    for (uint8_t i = PetSlots::FirstActiveSlot; i < PetSlots::getMaxActiveSlot(); ++i)
     {
         if (!hasPetInSlot(i))
         {
@@ -12511,9 +12505,9 @@ std::optional<uint8_t> Player::findFreeActivePetSlot() const
 std::optional<uint8_t> Player::findFreeStablePetSlot() const
 {
     std::optional<uint8_t> foundSlot = std::nullopt;
-    for (uint8_t i = PET_SLOT_FIRST_STABLE_SLOT; i < PET_SLOT_LAST_STABLE_SLOT; ++i)
+    for (uint8_t i = PetSlots::FirstStableSlot; i < PetSlots::getLastStableSlot(); ++i)
     {
-        if (m_stableSlotCount <= (i - PET_SLOT_FIRST_STABLE_SLOT))
+        if (m_stableSlotCount <= (i - PetSlots::FirstStableSlot))
             break;
 
         if (!hasPetInSlot(i))
@@ -12563,10 +12557,9 @@ bool Player::tryPutPetToSlot(uint8_t petId, uint8_t newSlot, bool sendErrors/* =
             newSlotPet = existingPetItr->second.get();
     }
 
-    const auto isOldSlotActiveSlot = oldSlotPet->slot < PET_SLOT_MAX_ACTIVE_SLOT;
-    const auto isNewSlotActiveSlot = newSlot < PET_SLOT_MAX_ACTIVE_SLOT;
+    const auto isOldSlotActiveSlot = oldSlotPet->slot < PetSlots::getMaxActiveSlot();
+    const auto isNewSlotActiveSlot = newSlot < PetSlots::getMaxActiveSlot();
 
-#if VERSION_STRING >= WotLK
     if (isNewSlotActiveSlot)
     {
         // Check if player can have exotic pets when taking pet from stables
@@ -12576,7 +12569,7 @@ bool Player::tryPutPetToSlot(uint8_t petId, uint8_t newSlot, bool sendErrors/* =
             {
                 if (sendErrors)
                 {
-                    SmsgStableResult managedPacket(PetStableResult::ExoticNotAvailable);
+                    SmsgStableResult managedPacket(PetStableResult::getExoticNotAvailable());
                     getSession()->sendManagedPacket(managedPacket);
                 }
 
@@ -12594,7 +12587,7 @@ bool Player::tryPutPetToSlot(uint8_t petId, uint8_t newSlot, bool sendErrors/* =
             {
                 if (sendErrors)
                 {
-                    SmsgStableResult managedPacket(PetStableResult::ExoticNotAvailable);
+                    SmsgStableResult managedPacket(PetStableResult::getExoticNotAvailable());
                     getSession()->sendManagedPacket(managedPacket);
                 }
 
@@ -12602,7 +12595,6 @@ bool Player::tryPutPetToSlot(uint8_t petId, uint8_t newSlot, bool sendErrors/* =
             }
         }
     }
-#endif
 
     if (!isNewSlotActiveSlot)
     {
@@ -12707,7 +12699,7 @@ void Player::spawnPet(uint8_t petId)
         return;
     }
 
-    if (itr->second.get()->slot >= PET_SLOT_MAX_ACTIVE_SLOT)
+    if (itr->second.get()->slot >= PetSlots::getMaxActiveSlot())
     {
         sLogger.debug("Player::spawnPet : {} tried to spawn pet from stable slot {}", std::to_string(getGuid()), std::to_string(itr->second.get()->slot));
         return;
@@ -12727,7 +12719,7 @@ void Player::summonTemporarilyUnsummonedPet()
     for (const auto& [slot, petId] : std::as_const(m_cachedPetSlots))
     {
         // Just check active slots
-        if (slot >= PET_SLOT_MAX_ACTIVE_SLOT)
+        if (slot >= PetSlots::getMaxActiveSlot())
             break;
 
         auto* const petCache = getModifiablePetCache(petId);
@@ -12763,8 +12755,7 @@ bool Player::isPetRequiringTemporaryUnsummon() const
 
     // In classic pets were not despawned when mounted
     // In tbc and wotlk they despawned, but this was again changed around patch 4.1
-#if VERSION_STRING == TBC || VERSION_STRING == WotLK
-    if (isMounted() || isOnVehicle())
+    if (WoW::isServerExpansionBetween(WoW::Expansion::_TBC, WoW::Expansion::_WotLK) && (isMounted() || isOnVehicle()))
     {
         if (const auto* const pet = getPet())
         {
@@ -12784,7 +12775,6 @@ bool Player::isPetRequiringTemporaryUnsummon() const
 
         return true;
     }
-#endif
 
     return false;
 }
@@ -12795,7 +12785,7 @@ void Player::setTemporarilyUnsummonedPetsOffline()
     for (const auto& [slot, petId] : std::as_const(copiedCachedSlots))
     {
         // Just check active slots
-        if (slot >= PET_SLOT_MAX_ACTIVE_SLOT)
+        if (slot >= PetSlots::getMaxActiveSlot())
             break;
 
         auto* const petCache = getModifiablePetCache(petId);
@@ -13291,7 +13281,9 @@ void Player::loadFieldsFromString(const char* string, uint32_t /*firstField*/, u
 
 void Player::calcExpertise()
 {
-#if VERSION_STRING != Classic
+    if (WoW::isServerExpansion(WoW::Expansion::_Vanilla))
+        return;
+
     int32_t modifier = 0;
 
     setExpertise(0);
@@ -13325,7 +13317,7 @@ void Player::calcExpertise()
 
     modExpertise((int32_t)calcRating(CR_EXPERTISE) + modifier);
     modOffHandExpertise((int32_t)calcRating(CR_EXPERTISE) + modifier);
-#endif
+
     updateStats();
 }
 
@@ -13919,10 +13911,7 @@ void Player::eventTalentHearthOfWildChange(bool apply)
         m_totalStatModPctPos[STAT_STAMINA] += tval;
         calcStat(STAT_STAMINA);
         updateStats();
-
-#if VERSION_STRING >= TBC
         updateChances();
-#endif
     }
     else if (shapeShiftForm == FORM_CAT)
     {
@@ -14189,7 +14178,7 @@ void Player::_savePet(QueryBuffer* buf, bool updateCurrentPetCache/* = false*/, 
             // There can be only one active pet
             if (petCache->active)
             {
-                if (petCache->slot >= PET_SLOT_FIRST_STABLE_SLOT)
+                if (petCache->slot >= PetSlots::FirstStableSlot)
                     petCache->active = false;
                 else if (foundActivePet)
                     petCache->active = false;
@@ -14376,9 +14365,7 @@ void Player::_loadPet(QueryResult* result)
         // Also check for invalid pet slot in classic - wotlk
         // Could happen when server changes from cata to wotlk
         if (m_cachedPetSlots.contains(pet->slot)
-#if VERSION_STRING < Cata
-            || (pet->slot >= PET_SLOT_MAX_ACTIVE_SLOT && pet->slot < PET_SLOT_FIRST_STABLE_SLOT)
-#endif
+            || (pet->slot >= PetSlots::getMaxActiveSlot() && pet->slot < PetSlots::FirstStableSlot)
             )
         {
             if (pet->type != PET_TYPE_HUNTER)
@@ -14388,21 +14375,23 @@ void Player::_loadPet(QueryResult* result)
                 continue;
             }
 
-#if VERSION_STRING >= Cata
             auto foundNewSlot = false;
-            if (pet->slot < PET_SLOT_FIRST_STABLE_SLOT)
+
+            if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
             {
-                // Pet is in active slot, try find another active slot
-                const auto freeActiveSlot = findFreeActivePetSlot();
-                if (freeActiveSlot.has_value())
+                if (pet->slot < PetSlots::FirstStableSlot)
                 {
-                    pet->slot = freeActiveSlot.value();
-                    foundNewSlot = true;
+                    // Pet is in active slot, try find another active slot
+                    const auto freeActiveSlot = findFreeActivePetSlot();
+                    if (freeActiveSlot.has_value())
+                    {
+                        pet->slot = freeActiveSlot.value();
+                        foundNewSlot = true;
+                    }
                 }
             }
 
             if (!foundNewSlot)
-#endif
             {
                 // Next try find free stable slot
                 const auto freeStableSlot = findFreeStablePetSlot();
@@ -14425,7 +14414,7 @@ void Player::_loadPet(QueryResult* result)
         }
 
         // Pet in stables cannot be active
-        if (pet->slot >= PET_SLOT_FIRST_STABLE_SLOT && pet->active)
+        if (pet->slot >= PetSlots::FirstStableSlot && pet->active)
             pet->active = false;
 
         if (pet->number > m_maxPetNumber)
@@ -14529,11 +14518,7 @@ void Player::saveToDB(bool newCharacter /* =false */)
     if (getClass() == MAGE || getClass() == PRIEST || (getClass() == WARLOCK))
         ss << uint32_t(0) << ", "; // make sure ammo slot is 0 for these classes, otherwise it can mess up wand shoot
     else
-#if VERSION_STRING < Cata
         ss << getAmmoId() << ", ";
-#else
-        ss << uint32_t(0) << ", ";
-#endif
 
     ss << getFreePrimaryProfessionPoints() << ", ";
 
@@ -14639,32 +14624,31 @@ void Player::saveToDB(bool newCharacter /* =false */)
 #endif
 
     // Add player action bars
-#ifdef FT_DUAL_SPEC
-    for (uint8_t s = 0; s < MAX_SPEC_COUNT; ++s)
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+    {
+        for (uint8_t s = 0; s < MAX_SPEC_COUNT; ++s)
+        {
+            ss << "'";
+            for (uint8_t i = 0; i < PLAYER_ACTION_BUTTON_COUNT; ++i)
+            {
+                ss << uint32_t(m_specs[s].getActionButton(i).Action) << ","
+                    << uint32_t(m_specs[s].getActionButton(i).Type) << ","
+                    << uint32_t(m_specs[s].getActionButton(i).Misc) << ",";
+            }
+            ss << "'" << ", ";
+        }
+    }
+    else
     {
         ss << "'";
         for (uint8_t i = 0; i < PLAYER_ACTION_BUTTON_COUNT; ++i)
         {
-            ss << uint32_t(m_specs[s].getActionButton(i).Action) << ","
-                << uint32_t(m_specs[s].getActionButton(i).Type) << ","
-#if VERSION_STRING < Mop
-                << uint32_t(m_specs[s].getActionButton(i).Misc) << ",";
-#else
-                << uint32_t(0) << ",";
-#endif
+            ss << uint32_t(m_specs[SPEC_PRIMARY].getActionButton(i).Action) << ","
+                << uint32_t(m_specs[SPEC_PRIMARY].getActionButton(i).Type) << ","
+                << uint32_t(m_specs[SPEC_PRIMARY].getActionButton(i).Misc) << ",";
         }
-        ss << "'" << ", ";
+        ss << "'" << ", " << "''" << ", ";
     }
-#else
-    ss << "'";
-    for (uint8_t i = 0; i < PLAYER_ACTION_BUTTON_COUNT; ++i)
-    {
-        ss << uint32_t(m_specs[SPEC_PRIMARY].getActionButton(i).Action) << ","
-            << uint32_t(m_specs[SPEC_PRIMARY].getActionButton(i).Type) << ","
-            << uint32_t(m_specs[SPEC_PRIMARY].getActionButton(i).Misc) << ",";
-    }
-    ss << "'" << ", " << "''" << ", ";
-#endif
 
     if (!newCharacter)
     {
@@ -14730,11 +14714,10 @@ void Player::saveToDB(bool newCharacter /* =false */)
     ss << uint32_t(m_specs[SPEC_PRIMARY].getTalentPoints()) << " " << uint32_t(MAX_SPEC_COUNT > 1 ? m_specs[SPEC_SECONDARY].getTalentPoints() : 0);
     ss << "'" << ", ";
 
-#if VERSION_STRING < Cata
-    ss << "'" << uint32_t(0) << "', ";
-#else
-    ss << "'" << uint32_t(m_FirstTalentTreeLock) << "', ";
-#endif
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+        ss << "'" << uint32_t(0) << "', ";
+    else
+        ss << "'" << uint32_t(m_FirstTalentTreeLock) << "', ";
 
     ss << "'" << m_phase << "', ";
 
@@ -15059,9 +15042,7 @@ void Player::loadFromDBProc(QueryResultVector& results)
     // the default race and class skills of this build, missing ones are added at every login
     learnInitialSkills();
 
-#if VERSION_STRING >= Cata
     setInitialPlayerProfessions();
-#endif
 
     // set the rest of the stuff
     setWatchedFaction(field[11].asUint32());
@@ -15076,9 +15057,7 @@ void Player::loadFromDBProc(QueryResultVector& results)
 
     setCoinage(field[16].asUint32());
 
-#if VERSION_STRING < Cata
     setAmmoId(field[17].asUint32());
-#endif
 
     setFreePrimaryProfessionPoints(field[18].asUint32());
 
@@ -15091,17 +15070,18 @@ void Player::loadFromDBProc(QueryResultVector& results)
     setPvpRank(field[21].asUint8());
 
     setPlayerBytes(field[22].asUint32());
-#if VERSION_STRING == Legion
-    // the stored bytes keep the Mop order (facial features, -, bank slots, rest state); 7.x keeps them in separate fields
+    if (WoW::isServerExpansion(WoW::Expansion::_Legion))
     {
+        // the stored bytes keep the Mop order (facial features, -, bank slots, rest state); 7.x keeps them in separate fields
         const uint32_t storedBytes2 = field[23].asUint32();
         setFacialFeatures(static_cast<uint8_t>(storedBytes2 & 0xFF));
         setBankSlots(static_cast<uint8_t>((storedBytes2 >> 16) & 0xFF));
         setRestState(static_cast<uint8_t>((storedBytes2 >> 24) & 0xFF));
     }
-#else
-    setPlayerBytes2(field[23].asUint32());
-#endif
+    else
+    {
+        setPlayerBytes2(field[23].asUint32());
+    }
 
     setPlayerGender(getGender());
 
@@ -15123,9 +15103,7 @@ void Player::loadFromDBProc(QueryResultVector& results)
 
     // Initialize 'normal' fields
     setScale(1.0f);
-#if VERSION_STRING > TBC
     setHoverHeight(1.0f);
-#endif
 
     setBoundingRadius(0.388999998569489f);
     setCombatReach(1.5f);
@@ -15317,19 +15295,13 @@ void Player::loadFromDBProc(QueryResultVector& results)
             if (!end)
                 break;
             *end = 0;
-#if VERSION_STRING < Mop
-            m_specs[0 + s].getActionButton(Counter).Type = static_cast<uint8_t>(std::stoul(start));
-#else
             m_specs[0 + s].getActionButton(Counter).Type = std::stoul(start);
-#endif
             start = end + 1;
             end = strchr(start, ',');
             if (!end)
                 break;
             *end = 0;
-#if VERSION_STRING < Mop
             m_specs[0 + s].getActionButton(Counter).Misc = static_cast<uint8_t>(std::stoul(start));
-#endif
             start = end + 1;
 
             Counter++;
@@ -15475,21 +15447,21 @@ void Player::loadFromDBProc(QueryResultVector& results)
             for (uint8_t i = 0; i < 2; ++i)
                 tps[i] = std::stoi(talentPointsVector[i]);
 
-#ifndef FT_DUAL_SPEC
-        getActiveSpec().setTalentPoints(tps[0]);
-#else
-        m_specs[SPEC_PRIMARY].setTalentPoints(tps[0]);
-        m_specs[SPEC_SECONDARY].setTalentPoints(tps[1]);
-#endif
+            if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+            {
+                getActiveSpec().setTalentPoints(tps[0]);
+            }
+            else
+            {
+                m_specs[SPEC_PRIMARY].setTalentPoints(tps[0]);
+                m_specs[SPEC_SECONDARY].setTalentPoints(tps[1]);
+            }
         }
-#if VERSION_STRING < Cata
-        setFreeTalentPoints(getActiveSpec().getTalentPoints());
-#endif
+        if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            setFreeTalentPoints(getActiveSpec().getTalentPoints());
     }
 
-#if VERSION_STRING >= Cata
     m_FirstTalentTreeLock = field[87].asUint32(); // Load First Set Talent Tree
-#endif
 
     m_phase = field[88].asUint32(); //Load the player's last phase
 
@@ -15542,22 +15514,21 @@ void Player::loadFromDBProc(QueryResultVector& results)
 
     HonorHandler::RecalculateHonorFields(this);
 
-#if VERSION_STRING > TBC
-    updateGlyphs();
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+    {
+        updateGlyphs();
 
-    for (uint8_t i = 0; i < getGlyphsCount(); ++i)
-        setGlyph(i, m_specs[m_talentActiveSpec].getGlyph(i));
-#endif
+        for (uint8_t i = 0; i < getGlyphsCount(); ++i)
+            setGlyph(i, m_specs[m_talentActiveSpec].getGlyph(i));
+    }
 
     //class fixes
     switch (getClass())
     {
         case WARLOCK:
         case HUNTER:
-#if VERSION_STRING >= WotLK
         case DEATHKNIGHT:
         case MAGE:
-#endif
             _loadPet(results[PlayerQuery::Pets].result.get());
             _loadPetSpells(results[PlayerQuery::SummonSpells].result.get());
             break;
@@ -15815,9 +15786,8 @@ void Player::_loadQuestLogEntry(QueryResult* result)
     }
 }
 
-float Player::getDefenseChance([[maybe_unused]] uint32_t opLevel)
+float Player::getDefenseChance(uint32_t opLevel)
 {
-#if VERSION_STRING >= Cata
     // Defense skill was removed from the client entirely in patch 4.0.1; there is no separate
     // "defense contribution" layered on top of dodge/parry/block anymore in real Cata/Mop - those
     // are purely rating- and agility-based (see Player::getDodgeChance/getBlockChance/getParryChance
@@ -15826,14 +15796,14 @@ float Player::getDefenseChance([[maybe_unused]] uint32_t opLevel)
     // percentage that then got added into every cached dodge/block/parry percentage in
     // updateChances() below - part of the same "removed in 4.0.1 stat" bug documented in full in
     // Unit::strike().
-    return 0.0f;
-#else
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+        return 0.0f;
+
     float chance = getSkillLineCurrent(SKILL_DEFENSE, true) - (opLevel * 5.0f);
     chance += calcRating(CR_DEFENSE_SKILL);
     chance = floorf(chance) * 0.04f;   // defense skill is treated as an integer on retail
 
     return chance;
-#endif
 }
 
 float Player::getDodgeChance()
@@ -15865,39 +15835,44 @@ float Player::getDodgeChance()
 
     uint32_t agi = getStat(STAT_AGILITY);
 
-#if VERSION_STRING >= Mop
-    // Mop only: gtChanceToMeleeCritBase.dbc gained per-level rows (same layout as
-    // gtChanceToMeleeCrit.dbc), and the agility scaling value became a divisor
-    // ("agility points needed per 1%"), not a multiplier. Cata's DBC still has
-    // only 11 rows (class-indexed) and tiny multiplier-style values (~0.0004-0.0005),
-    // confirmed against the real Cata gtChanceToMeleeCrit.dbc, so Cata keeps the old formula below.
-    auto baseCrit = sGtChanceToMeleeCritBaseStore.lookupEntry(level - 1 + (playerClass - 1) * 100);
-    if (baseCrit == nullptr)
-        baseCrit = sGtChanceToMeleeCritBaseStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
+    float tmp = 0.0f;
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop))
+    {
+        // Mop only: gtChanceToMeleeCritBase.dbc gained per-level rows (same layout as
+        // gtChanceToMeleeCrit.dbc), and the agility scaling value became a divisor
+        // ("agility points needed per 1%"), not a multiplier. Cata's DBC still has
+        // only 11 rows (class-indexed) and tiny multiplier-style values (~0.0004-0.0005),
+        // confirmed against the real Cata gtChanceToMeleeCrit.dbc, so Cata keeps the old formula below.
+        auto baseCrit = sGtChanceToMeleeCritBaseStore.lookupEntry(level - 1 + (playerClass - 1) * 100);
+        if (baseCrit == nullptr)
+            baseCrit = sGtChanceToMeleeCritBaseStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
 
-    auto critPerAgi = sGtChanceToMeleeCritStore.lookupEntry(level - 1 + (playerClass - 1) * 100);
-    if (critPerAgi == nullptr)
-        critPerAgi = sGtChanceToMeleeCritStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
+        auto critPerAgi = sGtChanceToMeleeCritStore.lookupEntry(level - 1 + (playerClass - 1) * 100);
+        if (critPerAgi == nullptr)
+            critPerAgi = sGtChanceToMeleeCritStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
 
-    const float baseCritVal = baseCrit ? baseCrit->val : 0.0f;
-    const float critPerAgiVal = critPerAgi ? critPerAgi->val : 0.0f;
+        const float baseCritVal = baseCrit ? baseCrit->val : 0.0f;
+        const float critPerAgiVal = critPerAgi ? critPerAgi->val : 0.0f;
 
-    float tmp = 100.0f * baseCritVal;
-    if (critPerAgiVal != 0.0f)
-        tmp += agi / critPerAgiVal;
-#else
-    // Base dodge + dodge from agility
-    auto baseCrit = sGtChanceToMeleeCritBaseStore.lookupEntry(playerClass - 1);
+        tmp = 100.0f * baseCritVal;
+        if (critPerAgiVal != 0.0f)
+            tmp += agi / critPerAgiVal;
+    }
+    else
+    {
+        // Base dodge + dodge from agility
+        auto baseCrit = sGtChanceToMeleeCritBaseStore.lookupEntry(playerClass - 1);
 
-    auto critPerAgi = sGtChanceToMeleeCritStore.lookupEntry(level - 1 + (playerClass - 1) * 100);
-    if (critPerAgi == nullptr)
-        critPerAgi = sGtChanceToMeleeCritStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
+        auto critPerAgi = sGtChanceToMeleeCritStore.lookupEntry(level - 1 + (playerClass - 1) * 100);
+        if (critPerAgi == nullptr)
+            critPerAgi = sGtChanceToMeleeCritStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
 
-    const float baseCritVal = baseCrit ? baseCrit->val : 0.0f;
-    const float critPerAgiVal = critPerAgi ? critPerAgi->val : 0.0f;
+        const float baseCritVal = baseCrit ? baseCrit->val : 0.0f;
+        const float critPerAgiVal = critPerAgi ? critPerAgi->val : 0.0f;
 
-    float tmp = 100.0f * (baseCritVal + agi * critPerAgiVal);
-#endif
+        tmp = 100.0f * (baseCritVal + agi * critPerAgiVal);
+    }
+
     tmp *= crit_to_dodge[playerClass];
     chance += tmp;
 
@@ -15973,27 +15948,30 @@ void Player::updateChances()
     setParryPercentage(tmp);
 
     // Critical
-#if VERSION_STRING >= Mop
-    auto baseCrit = sGtChanceToMeleeCritBaseStore.lookupEntry(playerLevel - 1 + (playerClass - 1) * 100);
-    if (baseCrit == nullptr)
-        baseCrit = sGtChanceToMeleeCritBaseStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop))
+    {
+        auto baseCrit = sGtChanceToMeleeCritBaseStore.lookupEntry(playerLevel - 1 + (playerClass - 1) * 100);
+        if (baseCrit == nullptr)
+            baseCrit = sGtChanceToMeleeCritBaseStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
 
-    auto CritPerAgi = sGtChanceToMeleeCritStore.lookupEntry(playerLevel - 1 + (playerClass - 1) * 100);
-    if (CritPerAgi == nullptr)
-        CritPerAgi = sGtChanceToMeleeCritStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
+        auto CritPerAgi = sGtChanceToMeleeCritStore.lookupEntry(playerLevel - 1 + (playerClass - 1) * 100);
+        if (CritPerAgi == nullptr)
+            CritPerAgi = sGtChanceToMeleeCritStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
 
-    tmp = 100 * (baseCrit ? baseCrit->val : 0.0f);
-    if (CritPerAgi != nullptr && CritPerAgi->val != 0.0f)
-        tmp += getStat(STAT_AGILITY) / CritPerAgi->val;
-#else
-    auto baseCrit = sGtChanceToMeleeCritBaseStore.lookupEntry(playerClass - 1);
+        tmp = 100 * (baseCrit ? baseCrit->val : 0.0f);
+        if (CritPerAgi != nullptr && CritPerAgi->val != 0.0f)
+            tmp += getStat(STAT_AGILITY) / CritPerAgi->val;
+    }
+    else
+    {
+        auto baseCrit = sGtChanceToMeleeCritBaseStore.lookupEntry(playerClass - 1);
 
-    auto CritPerAgi = sGtChanceToMeleeCritStore.lookupEntry(playerLevel - 1 + (playerClass - 1) * 100);
-    if (CritPerAgi == nullptr)
-        CritPerAgi = sGtChanceToMeleeCritStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
+        auto CritPerAgi = sGtChanceToMeleeCritStore.lookupEntry(playerLevel - 1 + (playerClass - 1) * 100);
+        if (CritPerAgi == nullptr)
+            CritPerAgi = sGtChanceToMeleeCritStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
 
-    tmp = 100 * ((baseCrit ? baseCrit->val : 0.0f) + getStat(STAT_AGILITY) * (CritPerAgi ? CritPerAgi->val : 0.0f));
-#endif
+        tmp = 100 * ((baseCrit ? baseCrit->val : 0.0f) + getStat(STAT_AGILITY) * (CritPerAgi ? CritPerAgi->val : 0.0f));
+    }
 
     float melee_bonus = 0;
     float ranged_bonus = 0;
@@ -16020,27 +15998,31 @@ void Player::updateChances()
     float rcr = tmp + calcRating(CR_CRIT_RANGED) + ranged_bonus;
     setRangedCritPercentage(std::min(rcr, 95.0f));
 
-#if VERSION_STRING >= Mop
-    auto SpellCritBase = sGtChanceToSpellCritBaseStore.lookupEntry(playerLevel - 1 + (playerClass - 1) * 100);
-    if (SpellCritBase == nullptr)
-        SpellCritBase = sGtChanceToSpellCritBaseStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
+    float spellCritFromStats = 0.0f;
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Mop))
+    {
+        auto SpellCritBase = sGtChanceToSpellCritBaseStore.lookupEntry(playerLevel - 1 + (playerClass - 1) * 100);
+        if (SpellCritBase == nullptr)
+            SpellCritBase = sGtChanceToSpellCritBaseStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
 
-    auto SpellCritPerInt = sGtChanceToSpellCritStore.lookupEntry(playerLevel - 1 + (playerClass - 1) * 100);
-    if (SpellCritPerInt == nullptr)
-        SpellCritPerInt = sGtChanceToSpellCritStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
+        auto SpellCritPerInt = sGtChanceToSpellCritStore.lookupEntry(playerLevel - 1 + (playerClass - 1) * 100);
+        if (SpellCritPerInt == nullptr)
+            SpellCritPerInt = sGtChanceToSpellCritStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
 
-    float spellCritFromStats = 100 * (SpellCritBase ? SpellCritBase->val : 0.0f);
-    if (SpellCritPerInt != nullptr && SpellCritPerInt->val != 0.0f)
-        spellCritFromStats += getStat(STAT_INTELLECT) / SpellCritPerInt->val;
-#else
-    auto SpellCritBase = sGtChanceToSpellCritBaseStore.lookupEntry(playerClass - 1);
+        spellCritFromStats = 100 * (SpellCritBase ? SpellCritBase->val : 0.0f);
+        if (SpellCritPerInt != nullptr && SpellCritPerInt->val != 0.0f)
+            spellCritFromStats += getStat(STAT_INTELLECT) / SpellCritPerInt->val;
+    }
+    else
+    {
+        auto SpellCritBase = sGtChanceToSpellCritBaseStore.lookupEntry(playerClass - 1);
 
-    auto SpellCritPerInt = sGtChanceToSpellCritStore.lookupEntry(playerLevel - 1 + (playerClass - 1) * 100);
-    if (SpellCritPerInt == nullptr)
-        SpellCritPerInt = sGtChanceToSpellCritStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
+        auto SpellCritPerInt = sGtChanceToSpellCritStore.lookupEntry(playerLevel - 1 + (playerClass - 1) * 100);
+        if (SpellCritPerInt == nullptr)
+            SpellCritPerInt = sGtChanceToSpellCritStore.lookupEntry(WoW::getExpansionMaxLevel(WoW::getServerExpansion()) - 1 + (playerClass - 1) * 100);
 
-    float spellCritFromStats = 100 * ((SpellCritBase ? SpellCritBase->val : 0.0f) + getStat(STAT_INTELLECT) * (SpellCritPerInt ? SpellCritPerInt->val : 0.0f));
-#endif
+        spellCritFromStats = 100 * ((SpellCritBase ? SpellCritBase->val : 0.0f) + getStat(STAT_INTELLECT) * (SpellCritPerInt ? SpellCritPerInt->val : 0.0f));
+    }
 
     m_spellCritPercentage = spellCritFromStats +
         this->getSpellCritFromSpell() +
@@ -16098,8 +16080,6 @@ void Player::updateStats()
     // Formulas from wowwiki
     int32_t attackPower = 0;
     int32_t rangedAttackPower = 0;
-#if VERSION_STRING < Legion
-#endif
 
     uint32_t str = getStat(STAT_STRENGTH);
     uint32_t agi = getStat(STAT_AGILITY);
@@ -16165,7 +16145,6 @@ void Player::updateStats()
             break;
 
         case WARRIOR:
-#if VERSION_STRING >= WotLK
         case DEATHKNIGHT:
             //(Strength x 2) + (Character Level x 3) - 20
             attackPower = (str * 2) + (lev * 3) - 20;
@@ -16173,7 +16152,6 @@ void Player::updateStats()
             rangedAttackPower = lev + agi - 10;
 
             break;
-#endif
         default:    //mage,priest,warlock
             attackPower = agi - 10;
     }
@@ -16193,30 +16171,34 @@ void Player::updateStats()
     uint32_t hp = getBaseHealth();
     uint32_t oldmaxhp = getMaxHealth();
 
-#if VERSION_STRING >= Legion
-    const auto* levelInfo = sObjectMgr.getLevelInfo(this->getRace(), this->getClass(), lev);
-    int32_t stat_bonus = getPosStat(STAT_STAMINA) - getNegStat(STAT_STAMINA);
-    if (stat_bonus < 0)
-        stat_bonus = 0; // Avoid of having negative health
+    uint32_t res = 0;
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Legion))
+    {
+        const auto* levelInfo = sObjectMgr.getLevelInfo(this->getRace(), this->getClass(), lev);
+        int32_t stat_bonus = getPosStat(STAT_STAMINA) - getNegStat(STAT_STAMINA);
+        if (stat_bonus < 0)
+            stat_bonus = 0; // Avoid of having negative health
 
-    // The clients since 7.x have no base health of their own: the health is the stamina times the health per stamina
-    // point of the level (a game table of the client). The class rows carry the class stamina times that value as base
-    // health, so the stamina from items and spells (stat_bonus, the base stamina is not part of it) adds health in
-    // that ratio; the mana is the class base alone, intellect gives none.
-    const uint32_t baseStamina = levelInfo != nullptr ? levelInfo->Stat[2] : 0;
-    uint32_t res = hp;
-    if (baseStamina > 0)
-        res += static_cast<uint32_t>(static_cast<uint64_t>(hp) * stat_bonus / baseStamina);
-    res += m_healthFromSpell + m_healthFromItems;
-#else
-    // the class base health has no stamina: the first 20 points give one health each, every further point ten
-    const int32_t stamina = static_cast<int32_t>(getStat(STAT_STAMINA));
-    const int32_t baseStamina = std::min(stamina, 20);
-    uint32_t res = hp + baseStamina + (stamina - baseStamina) * 10 + m_healthFromSpell + m_healthFromItems;
-
-    if (res < hp)
+        // The clients since 7.x have no base health of their own: the health is the stamina times the health per stamina
+        // point of the level (a game table of the client). The class rows carry the class stamina times that value as base
+        // health, so the stamina from items and spells (stat_bonus, the base stamina is not part of it) adds health in
+        // that ratio; the mana is the class base alone, intellect gives none.
+        const uint32_t baseStamina = levelInfo != nullptr ? levelInfo->Stat[2] : 0;
         res = hp;
-#endif
+        if (baseStamina > 0)
+            res += static_cast<uint32_t>(static_cast<uint64_t>(hp) * stat_bonus / baseStamina);
+        res += m_healthFromSpell + m_healthFromItems;
+    }
+    else
+    {
+        // the class base health has no stamina: the first 20 points give one health each, every further point ten
+        const int32_t stamina = static_cast<int32_t>(getStat(STAT_STAMINA));
+        const int32_t baseStamina = std::min(stamina, 20);
+        res = hp + baseStamina + (stamina - baseStamina) * 10 + m_healthFromSpell + m_healthFromItems;
+
+        if (res < hp)
+            res = hp;
+    }
 
     if (worldConfig.limit.isLimitSystemEnabled && (worldConfig.limit.maxHealthCap > 0) && (res > worldConfig.limit.maxHealthCap) && !getSession()->hasPermissions())   //hacker?
     {
@@ -16243,22 +16225,22 @@ void Player::updateStats()
         setHealth(res);
     }
 
-    if (playerClass != WARRIOR && playerClass != ROGUE
-#if VERSION_STRING > TBC
-        && playerClass != DEATHKNIGHT
-#endif
-        )
+    if (playerClass != WARRIOR && playerClass != ROGUE && playerClass != DEATHKNIGHT)
     {
         // MP
         uint32_t mana = getBaseMana();
-#if VERSION_STRING >= Legion
-        res = mana + m_manaFromSpell + m_manaFromItems;
-#else
-        // the class base mana has no intellect: the first 20 points give one mana each, every further point fifteen
-        const int32_t intellect = static_cast<int32_t>(getStat(STAT_INTELLECT));
-        const int32_t baseIntellect = std::min(intellect, 20);
-        res = mana + baseIntellect + (intellect - baseIntellect) * 15 + m_manaFromSpell + m_manaFromItems;
-#endif
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Legion))
+        {
+            res = mana + m_manaFromSpell + m_manaFromItems;
+        }
+        else
+        {
+            // the class base mana has no intellect: the first 20 points give one mana each, every further point fifteen
+            const int32_t intellect = static_cast<int32_t>(getStat(STAT_INTELLECT));
+            const int32_t baseIntellect = std::min(intellect, 20);
+            res = mana + baseIntellect + (intellect - baseIntellect) * 15 + m_manaFromSpell + m_manaFromItems;
+        }
+
         if (res < mana)
             res = mana;
 
@@ -16300,29 +16282,25 @@ void Player::updateStats()
         float block_multiplier = (100.0f + m_modBlockAbsorbValue) / 100.0f;
         block_multiplier = std::max(block_multiplier, 1.0f);
 
-#if VERSION_STRING != Classic
-        int32_t blockable_damage = Util::float2int32((itemShield->getItemProperties()->Block + m_modBlockValueFromSpells + getCombatRating(CR_BLOCK) + (str / 2.0f) - 1.0f) * block_multiplier);
-        setShieldBlock(blockable_damage);
-#endif
+        if (WoW::isServerExpansionAtLeast(WoW::Expansion::_TBC))
+        {
+            int32_t blockable_damage = Util::float2int32((itemShield->getItemProperties()->Block + m_modBlockValueFromSpells + getCombatRating(CR_BLOCK) + (str / 2.0f) - 1.0f) * block_multiplier);
+            setShieldBlock(blockable_damage);
+        }
     }
-    else
+    else if (WoW::isServerExpansionAtLeast(WoW::Expansion::_TBC))
     {
-#if VERSION_STRING != Classic
         setShieldBlock(0);
-#endif
     }
 
     // Dynamic aura application, auras 212, 268
-#if VERSION_STRING >= WotLK
     for (const auto& aurEff : getAuraEffectList(SPELL_AURA_MOD_ATTACK_POWER_BY_STAT_PCT))
         aurEff->getAura()->updateModifiers();
-#endif
-#if VERSION_STRING >= TBC
+
     for (const auto& aurEff : getAuraEffectList(SPELL_AURA_MOD_RANGED_ATTACK_POWER_BY_STAT_PCT))
         aurEff->getAura()->updateModifiers();
 
     updateChances();
-#endif
 
     calculateDamage();
 }
@@ -16401,35 +16379,29 @@ void Player::calcResistance(uint8_t type)
         if (type == 0)
             res += getStat(STAT_AGILITY) * 2; //fix armor from agi
 
-#if VERSION_STRING >= WotLK
         // Dynamic aura 285 application, removing bonus
         for (const auto& aurEff : getAuraEffectList(SPELL_AURA_MOD_ATTACK_POWER_OF_ARMOR))
         {
             auto modifiableAurEff = aurEff->getAura()->getModifiableAuraEffect(aurEff->getEffectIndex());
             aurEff->getAura()->SpellAuraModAttackPowerOfArmor(modifiableAurEff, false);
         }
-#endif
 
         if (res < 0)
             res = 1;
 
-#if VERSION_STRING > Classic
         setResistanceBuffModPositive(type, pos);
         setResistanceBuffModNegative(type, -neg);
-#endif
         setResistance(type, res > 0 ? res : 0);
 
         if (auto* const pet = getPet())
             pet->CalcResistance(type);  //Re-calculate pet's too.
 
-#if VERSION_STRING >= WotLK
         // Dynamic aura 285 application, adding bonus
         for (const auto& aurEff : getAuraEffectList(SPELL_AURA_MOD_ATTACK_POWER_OF_ARMOR))
         {
             auto modifiableAurEff = aurEff->getAura()->getModifiableAuraEffect(aurEff->getEffectIndex());
             aurEff->getAura()->SpellAuraModAttackPowerOfArmor(modifiableAurEff, true);
         }
-#endif
     }
 }
 
@@ -16449,14 +16421,12 @@ void Player::calcStat(uint8_t type)
         if (res <= 0)
             res = 1;
 
-#if VERSION_STRING != Classic
         setPosStat(type, pos);
 
         if (neg < 0)
             setNegStat(type, -neg);
         else
             setNegStat(type, neg);
-#endif
 
         setStat(type, res);
         if (type == STAT_AGILITY)
@@ -16784,14 +16754,12 @@ void Player::completeLoading()
         getSession()->sendManagedPacket(managedPacket);
     }
 
-#if VERSION_STRING > TBC
     // useless logon spell
     if (const auto logonSpellInfo = sSpellMgr.getSpellInfo(836))
     {
         if (auto logonspell = sSpellMgr.newSpell(this, logonSpellInfo, false, nullptr))
             logonspell->prepare(&targets);
     }
-#endif
 
     if (isBanned())
     {
@@ -16811,20 +16779,21 @@ void Player::completeLoading()
         m_sendOnlyRaidgroup = false;
     }
 
-#if VERSION_STRING > TBC
-    // add glyphs
-    for (uint8_t j = 0; j < getGlyphsCount(); ++j)
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
     {
-        auto glyph_properties = sGlyphPropertiesStore.lookupEntry(m_specs[m_talentActiveSpec].getGlyph(j));
-        if (glyph_properties == nullptr)
-            continue;
+        // add glyphs
+        for (uint8_t j = 0; j < getGlyphsCount(); ++j)
+        {
+            auto glyph_properties = sGlyphPropertiesStore.lookupEntry(m_specs[m_talentActiveSpec].getGlyph(j));
+            if (glyph_properties == nullptr)
+                continue;
 
-        castSpell(this, glyph_properties->SpellID, true);
+            castSpell(this, glyph_properties->SpellID, true);
+        }
+
+        //sEventMgr.AddEvent(this,&Player::SendAllAchievementData,EVENT_SEND_ACHIEVEMNTS_TO_PLAYER,ACHIEVEMENT_SEND_DELAY,1,0);
+        sEventMgr.AddEvent(static_cast<Unit*>(this), &Unit::sendPowerUpdate, true, EVENT_SEND_PACKET_TO_PLAYER_AFTER_LOGIN, LOGIN_CIENT_SEND_DELAY, 1, EVENT_FLAG_DO_NOT_EXECUTE_IN_WORLD_CONTEXT);
     }
-
-    //sEventMgr.AddEvent(this,&Player::SendAllAchievementData,EVENT_SEND_ACHIEVEMNTS_TO_PLAYER,ACHIEVEMENT_SEND_DELAY,1,0);
-    sEventMgr.AddEvent(static_cast<Unit*>(this), &Unit::sendPowerUpdate, true, EVENT_SEND_PACKET_TO_PLAYER_AFTER_LOGIN, LOGIN_CIENT_SEND_DELAY, 1, EVENT_FLAG_DO_NOT_EXECUTE_IN_WORLD_CONTEXT);
-#endif
 }
 
 void Player::modifyBonuses(uint32_t type, int32_t val, bool apply)
@@ -16990,14 +16959,17 @@ void Player::modifyBonuses(uint32_t type, int32_t val, bool apply)
         break;
         case ITEM_MOD_RESILIENCE_RATING:
         {
-#if VERSION_STRING >= Cata
-            modCombatRating(CR_RESILIENCE_CRIT_TAKEN, val); // melee
-            modCombatRating(CR_RESILIENCE_PLAYER_DAMAGE_TAKEN, val); // ranged
-#else
-            modCombatRating(CR_CRIT_TAKEN_MELEE, val); // melee
-            modCombatRating(CR_CRIT_TAKEN_RANGED, val); // ranged
-#endif
-            modCombatRating(CR_CRIT_TAKEN_SPELL, val); // spell
+            if (WoW::isServerExpansionAtLeast(WoW::Expansion::_Cata))
+            {
+                // todo: confirm if only damage taken in Cata+ -Appled
+                modCombatRating(CR_RESILIENCE_PLAYER_DAMAGE_TAKEN, val);
+            }
+            else
+            {
+                modCombatRating(CR_CRIT_TAKEN_MELEE, val); // melee
+                modCombatRating(CR_CRIT_TAKEN_RANGED, val); // ranged
+                modCombatRating(CR_CRIT_TAKEN_SPELL, val); // spell
+            }
         }
         break;
         case ITEM_MOD_HASTE_RATING:
@@ -17023,7 +16995,6 @@ void Player::modifyBonuses(uint32_t type, int32_t val, bool apply)
             modAttackPowerMods(val);
         }
         break;
-#if VERSION_STRING > Classic
         case ITEM_MOD_SPELL_HEALING_DONE:
         {
             for (uint8_t school = 1; school < TOTAL_SPELL_SCHOOLS; ++school)
@@ -17033,7 +17004,6 @@ void Player::modifyBonuses(uint32_t type, int32_t val, bool apply)
             modModHealingDone(val);
         }
         break;
-#endif
         case ITEM_MOD_SPELL_DAMAGE_DONE:
         {
             for (uint8_t school = 1; school < TOTAL_SPELL_SCHOOLS; ++school)
@@ -17047,13 +17017,11 @@ void Player::modifyBonuses(uint32_t type, int32_t val, bool apply)
             m_manaFromItems += val;
         }
         break;
-#if VERSION_STRING >= WotLK
         case ITEM_MOD_ARMOR_PENETRATION_RATING:
         {
             modCombatRating(CR_ARMOR_PENETRATION, val);
         }
         break;
-#endif
         case ITEM_MOD_SPELL_POWER:
         {
             for (uint8_t school = 1; school < 7; ++school)
@@ -17061,9 +17029,7 @@ void Player::modifyBonuses(uint32_t type, int32_t val, bool apply)
                 modModDamageDonePositive(school, val);
                 m_healDoneMod[school] += val;
             }
-#if VERSION_STRING > Classic
             modModHealingDone(val);
-#endif
         }
         break;
     }

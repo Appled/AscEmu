@@ -275,11 +275,9 @@ bool Creature::isTabardDesigner() const { return getNpcFlags() & UNIT_NPC_FLAG_T
 bool Creature::isAuctioneer() const { return getNpcFlags() & UNIT_NPC_FLAG_AUCTIONEER; }
 bool Creature::isStableMaster() const { return getNpcFlags() & UNIT_NPC_FLAG_STABLEMASTER; }
 bool Creature::isArmorer() const { return getNpcFlags() & UNIT_NPC_FLAG_ARMORER; }
-#if VERSION_STRING >= Cata
 bool Creature::isTransmog() const { return getNpcFlags() & UNIT_NPC_FLAG_TRANSMOGRIFIER; }
 bool Creature::isReforger() const { return getNpcFlags() & UNIT_NPC_FLAG_REFORGER; }
 bool Creature::isVoidStorage() const { return getNpcFlags() & UNIT_NPC_FLAG_VOID_STORAGE; }
-#endif
 
 bool Creature::isVehicle() const
 {
@@ -293,80 +291,78 @@ bool Creature::isTrainingDummy()
 
 bool Creature::isPvpFlagSet() const
 {
-#if VERSION_STRING > TBC
-    return getPvpFlags() & PVP_STATE_FLAG_PVP;
-#else
-    return getUnitFlags() & UNIT_FLAG_PVP;
-#endif
+    return WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) ?
+        getPvpFlags() & PVP_STATE_FLAG_PVP :
+        getUnitFlags() & UNIT_FLAG_PVP;
 }
 
 void Creature::setPvpFlag()
 {
-#if VERSION_STRING > TBC
-    addPvpFlags(PVP_STATE_FLAG_PVP);
-#else
-    addUnitFlags(UNIT_FLAG_PVP);
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        addPvpFlags(PVP_STATE_FLAG_PVP);
+    else
+        addUnitFlags(UNIT_FLAG_PVP);
+
     getSummonInterface()->setPvPFlags(true);
 }
 
 void Creature::removePvpFlag()
 {
-#if VERSION_STRING > TBC
-    removePvpFlags(PVP_STATE_FLAG_PVP);
-#else
-    removeUnitFlags(UNIT_FLAG_PVP);
-#endif
+    if (WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        removePvpFlags(PVP_STATE_FLAG_PVP);
+    else
+        removeUnitFlags(UNIT_FLAG_PVP);
+
     getSummonInterface()->setPvPFlags(false);
 }
 
 bool Creature::isFfaPvpFlagSet() const
 {
-#if VERSION_STRING > TBC
-    return getPvpFlags() & PVP_STATE_FLAG_FFA_PVP;
-#else
-    return false;
-#endif
+    return WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) ?
+        getPvpFlags() & PVP_STATE_FLAG_FFA_PVP :
+        false;
 }
 
 void Creature::setFfaPvpFlag()
 {
-#if VERSION_STRING > TBC
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return;
+
     addPvpFlags(PVP_STATE_FLAG_FFA_PVP);
-#endif
     getSummonInterface()->setFFAPvPFlags(true);
 }
 
 void Creature::removeFfaPvpFlag()
 {
-#if VERSION_STRING > TBC
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return;
+
     removePvpFlags(PVP_STATE_FLAG_FFA_PVP);
-#endif
     getSummonInterface()->setFFAPvPFlags(false);
 }
 
 bool Creature::isSanctuaryFlagSet() const
 {
-#if VERSION_STRING > TBC
-    return getPvpFlags() & PVP_STATE_FLAG_SANCTUARY;
-#else
-    return false;
-#endif
+    return WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK) ?
+        getPvpFlags() & PVP_STATE_FLAG_SANCTUARY :
+        false;
 }
 
 void Creature::setSanctuaryFlag()
 {
-#if VERSION_STRING > TBC
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return;
+
     addPvpFlags(PVP_STATE_FLAG_SANCTUARY);
-#endif
     getSummonInterface()->setSanctuaryFlags(true);
 }
 
 void Creature::removeSanctuaryFlag()
 {
-#if VERSION_STRING > TBC
+    if (!WoW::isServerExpansionAtLeast(WoW::Expansion::_WotLK))
+        return;
+
     removePvpFlags(PVP_STATE_FLAG_SANCTUARY);
-#endif
     getSummonInterface()->setSanctuaryFlags(false);
 }
 
@@ -1833,11 +1829,9 @@ void Creature::Load(CreatureProperties const* properties_, float x, float y, flo
     setBoundingRadius(creature_properties->BoundingRadius);
     setCombatReach(creature_properties->CombatReach);
 
-#if VERSION_STRING == TBC
     // Summons are set in Summon::load
-    if (!isSummon())
+    if (WoW::isServerExpansion(WoW::Expansion::_TBC) && !isSummon())
         setPositiveAuraLimit(POS_AURA_LIMIT_CREATURE);
-#endif
 
     original_emotestate = 0;
 
@@ -2083,11 +2077,9 @@ bool Creature::LoadFromDB(MySQLStructure::CreatureSpawn* spawn, WorldMap* map, b
     setCombatReach(creature_properties->CombatReach);
     original_emotestate = spawn->emote_state;
 
-#if VERSION_STRING == TBC
     // Summons are set in Summon::load
-    if (!isSummon())
+    if (WoW::isServerExpansion(WoW::Expansion::_TBC) && !isSummon())
         setPositiveAuraLimit(POS_AURA_LIMIT_CREATURE);
-#endif
 
     // set position
     m_position.changeCoords(spawn->spawnPoint);
@@ -2505,10 +2497,8 @@ void Creature::PrepareForRemove()
         Unit* summoner = getWorldMapUnit(getCreatedByGuid());
         if (summoner != NULL)
         {
-#if VERSION_STRING > TBC
             if (summoner->getCritterGuid() == getGuid())
                 summoner->setCritterGuid(0);
-#endif
 
             if (getCreatedBySpellId() != 0)
                 summoner->removeAllAurasById(getCreatedBySpellId());

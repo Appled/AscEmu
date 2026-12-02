@@ -1136,7 +1136,7 @@ void SpellMgr::loadTalentRanks()
             continue;
         }
 
-        const auto talentTree = sTalentTabStore.lookupEntry(talentEntry->talentTree);
+        [[maybe_unused]] const auto talentTree = sTalentTabStore.lookupEntry(talentEntry->talentTree);
 
         // Get last rank
         SpellInfo const* lastRank = nullptr;
@@ -1152,8 +1152,10 @@ void SpellMgr::loadTalentRanks()
 
             // Also add some talent data to each rank's SpellInfo for faster access
             rankInfo->setIsTalent(true);
+#if VERSION_STRING >= WotLK
             if (talentTree != nullptr && talentTree->PetTalentMask != 0)
                 rankInfo->setIsPetTalent(true);
+#endif
 
             lastRank = rankInfo;
         }

@@ -589,12 +589,10 @@ void TransportHandler::addPathNodeToTransport(uint32_t transportEntry, uint32_t 
     animNode.Path[timeSeg] = node;
 }
 
-#if VERSION_STRING >= WotLK
 void TransportHandler::addPathRotationToTransport(uint32_t transportEntry, uint32_t timeSeg, WDB::Structures::TransportRotationEntry const* node)
 {
     _transportAnimations[transportEntry].Rotations[timeSeg] = node;
 }
-#endif
 
 WDB::Structures::TransportAnimationEntry const* TransportAnimation::getAnimNode(uint32_t time) const
 {

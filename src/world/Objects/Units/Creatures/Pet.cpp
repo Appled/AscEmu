@@ -1522,9 +1522,11 @@ void Pet::SendTalentsToOwner()
         if (talent_tab == nullptr)
             continue;
 
+#if VERSION_STRING >= WotLK
         // check if we match talent tab
         if (!(talent_tab->PetTalentMask & (1 << cfe->talentTree)))
             continue;
+#endif
 
         for (uint32_t t_id = 1; t_id < sTalentStore.getNumRows(); t_id++)
         {
